@@ -1,7 +1,9 @@
 # Rail Junction
 
-One page to check train **seat availability** and **live running status**. No login.
-Station names and codes are real. Live numbers come from [RailCore](https://railcore.tech), a licensed API with a free personal plan.
+Rail Junction is a centralized railway tracking web application that provides a unified, real-time view of railway operations, train movements, and journey status. It enables users to monitor train locations, track schedules, view arrival and departure updates, and access essential railway information through a single intuitive dashboard
+
+One page webapp to check train **seat availability** and **live running status**. No login.
+Station names and codes are real. Live numbers come from [RailCore](https://railcore.tech), a licensed API with a free personal plan
 
 PNR status is **not** on that free plan. This app does not invent PNR results and does not call unofficial railway websites.
 
