@@ -1,0 +1,110 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+import ToggleButton from "@mui/material/ToggleButton";
+import { styled } from "@mui/material/styles";
+import { TEXT } from "@/lib/constants";
+import { addDaysIso } from "@/lib/dates";
+
+// How many days to show before and after the selected date.
+const DAYS_BEFORE = 5;
+const DAYS_AFTER = 15;
+
+const weekdayFormat = new Intl.DateTimeFormat("en-IN", {
+  weekday: "short",
+  timeZone: "UTC",
+});
+const dayMonthFormat = new Intl.DateTimeFormat("en-IN", {
+  day: "numeric",
+  month: "short",
+  timeZone: "UTC",
+});
+
+const Strip = styled("div")(({ theme }) => ({
+  position: "relative",
+  display: "flex",
+  gap: theme.spacing(0.75),
+  overflowX: "auto",
+  paddingBottom: theme.spacing(0.5),
+  scrollbarWidth: "thin",
+}));
+
+const DayButton = styled(ToggleButton)(({ theme }) => ({
+  flexShrink: 0,
+  display: "block",
+  padding: theme.spacing(0.75, 1.25),
+  borderRadius: 12,
+  border: `1px solid ${theme.vars.palette.divider}`,
+  backgroundColor: theme.vars.palette.background.paper,
+  color: theme.vars.palette.text.primary,
+  fontSize: "0.8125rem",
+  lineHeight: 1.2,
+  textAlign: "center",
+  textTransform: "none",
+  "&.Mui-selected, &.Mui-selected:hover": {
+    borderColor: theme.vars.palette.primary.main,
+    backgroundColor: theme.vars.palette.primary.main,
+    color: theme.vars.palette.primary.contrastText,
+  },
+  "&.Mui-disabled": {
+    border: `1px solid ${theme.vars.palette.divider}`,
+    color: theme.vars.palette.text.primary,
+    opacity: 0.4,
+  },
+}));
+
+const Line = styled("span")({ display: "block", whiteSpace: "nowrap" });
+const Weekday = styled(Line)({ fontWeight: 500 });
+
+// Row of buttons: the selected date plus 5 days before and 15 days after.
+// Days before today can't be booked or checked, so they are shown but disabled.
+export default function DateStrip({ selectedDate, today, onSelect }) {
+  const containerRef = useRef(null);
+
+  // Keep the selected date in the middle of the row when it scrolls sideways.
+  useEffect(() => {
+    const container = containerRef.current;
+    const chip = container?.querySelector("[data-selected='true']");
+    if (!container || !chip) return;
+    container.scrollTo({
+      left: chip.offsetLeft - container.clientWidth / 2 + chip.clientWidth / 2,
+      behavior: "smooth",
+    });
+  }, [selectedDate]);
+
+  // The date is empty while the server renders, so draw nothing until the browser knows today.
+  if (!selectedDate) return null;
+
+  const dates = Array.from({ length: DAYS_BEFORE + DAYS_AFTER + 1 }, (_, index) =>
+    addDaysIso(selectedDate, index - DAYS_BEFORE),
+  );
+
+  return (
+    <Strip
+      ref={containerRef}
+      role="group"
+      aria-label={TEXT.results.dateStrip}
+    >
+      {dates.map((date) => {
+        const isSelected = date === selectedDate;
+        const isPast = date < today;
+        const day = new Date(`${date}T00:00:00Z`);
+
+        return (
+          <DayButton
+            key={date}
+            value={date}
+            selected={isSelected}
+            disabled={isPast}
+            data-selected={isSelected}
+            aria-pressed={isSelected}
+            onChange={() => onSelect(date)}
+          >
+            <Weekday>{date === today ? TEXT.results.today : weekdayFormat.format(day)}</Weekday>
+            <Line>{dayMonthFormat.format(day)}</Line>
+          </DayButton>
+        );
+      })}
+    </Strip>
+  );
+}
