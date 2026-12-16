@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
+import RestaurantOutlinedIcon from "@mui/icons-material/RestaurantOutlined";
 import Checkbox from "@mui/material/Checkbox";
 import Chip from "@mui/material/Chip";
 import FormControlLabel from "@mui/material/FormControlLabel";
 import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { styled } from "@mui/material/styles";
-import { TEXT } from "@/lib/constants";
+import { RUNNING_DAYS, TEXT } from "@/lib/constants";
 import {
   estimateConfirmation,
   formatDayOffset,
@@ -16,8 +17,11 @@ import {
   getClassName,
   toneFromLabel,
 } from "@/lib/format";
+import { fixStationCode } from "@/lib/stations";
+import { getTrainType } from "@/lib/trains";
 import FareText from "./fare-text";
 import TrainBadge from "./train-badge";
+import { forwardAllBut } from "./ui";
 
 // Usual order of coaches, highest comfort first. Unknown codes go last.
 const CLASS_ORDER = ["1A", "EA", "2A", "3A", "3E", "SL", "CC", "EC", "2S", "FC"];
@@ -36,10 +40,6 @@ const getClassColumns = (trains) => {
 const hasSeats = (train) =>
   train?.classes?.some((item) => item?.label?.startsWith("AVL")) ?? false;
 
-const forwardAllBut = (...names) => ({
-  shouldForwardProp: (prop) => !names.includes(prop),
-});
-
 const Wrapper = styled("div")(({ theme }) => ({ marginTop: theme.spacing(2.5) }));
 
 const SummaryRow = styled("div")(({ theme }) => ({
@@ -49,6 +49,13 @@ const SummaryRow = styled("div")(({ theme }) => ({
   justifyContent: "space-between",
   gap: theme.spacing(1),
   marginBottom: theme.spacing(1.5),
+}));
+
+const FilterGroup = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: theme.spacing(0.5, 2),
 }));
 
 // Green only when some train has seats; grey when none does, so "0" does not look like good news.
@@ -149,6 +156,80 @@ const NameBlock = styled("div")({ minWidth: 0 });
 const TrainName = styled("p")({ margin: 0, fontWeight: 600, lineHeight: 1.35 });
 
 const BadgeSlot = styled("div")(({ theme }) => ({ marginTop: theme.spacing(0.5) }));
+
+const DaysRow = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: 3,
+  marginTop: theme.spacing(0.75),
+}));
+
+const DayDot = styled("span", forwardAllBut("active"))(({ theme, active }) => ({
+  display: "inline-grid",
+  placeItems: "center",
+  width: 20,
+  height: 20,
+  borderRadius: 5,
+  fontSize: "0.6875rem",
+  fontWeight: active ? 700 : 500,
+  lineHeight: 1,
+  backgroundColor: active
+    ? theme.vars.palette.surface.indigo.bg
+    : "transparent",
+  border: `1px solid ${active ? theme.vars.palette.surface.indigo.border : theme.vars.palette.divider}`,
+  color: active
+    ? theme.vars.palette.surface.indigo.accent
+    : theme.vars.palette.text.disabled,
+}));
+
+const TrainMetaRow = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: theme.spacing(0.5),
+  marginTop: theme.spacing(0.75),
+}));
+
+const MetaPill = styled("span", forwardAllBut("tone"))(({ theme, tone }) => {
+  const palette = theme.vars.palette.tone?.[tone] ?? theme.vars.palette.tone.slate;
+  return {
+    display: "inline-flex",
+    alignItems: "center",
+    gap: 3,
+    padding: "2px 7px",
+    borderRadius: 6,
+    fontSize: "0.7rem",
+    fontWeight: 600,
+    lineHeight: 1.3,
+    backgroundColor: palette?.bg,
+    color: palette?.fg,
+    "& svg": { fontSize: 12 },
+  };
+});
+
+function RunningDaysStrip({ days }) {
+  if (!Array.isArray(days) || days.length === 0) return null;
+  const activeSet = new Set(days.map((day) => String(day ?? "").toUpperCase()));
+  const activeNames = RUNNING_DAYS.filter((day) => activeSet.has(day.code)).map((day) => day.name);
+  const label =
+    activeNames.length === 7
+      ? TEXT.results.runsDaily
+      : `${TEXT.results.runsOn} ${activeNames.join(", ")}`;
+
+  return (
+    <DaysRow aria-label={label} title={label}>
+      {RUNNING_DAYS.map((day) => {
+        const active = activeSet.has(day.code);
+        return (
+          <DayDot key={day.code} active={active} title={`${day.name}${active ? " (runs)" : ""}`}>
+            {day.short}
+          </DayDot>
+        );
+      })}
+    </DaysRow>
+  );
+}
 
 const Journey = styled("div")(({ theme }) => ({
   marginTop: theme.spacing(1),
@@ -380,12 +461,35 @@ function SeatCell({ item, train, date, quota }) {
 }
 
 // Table on wide screens, one small card per train on phones.
-export default function AvailabilityResults({ trains, date, quota }) {
+export default function AvailabilityResults({ trains, date, quota, fromCode, toCode }) {
   const [onlySeats, setOnlySeats] = useState(false);
+  const [onlyPremium, setOnlyPremium] = useState(false);
+  const [onlySuperfast, setOnlySuperfast] = useState(false);
+  const [onlyExactStations, setOnlyExactStations] = useState(false);
+
+  const expectedFrom = fixStationCode(fromCode);
+  const expectedTo = fixStationCode(toCode);
 
   const columns = getClassColumns(trains);
-  const withSeats = trains.filter(hasSeats).length;
-  const visibleTrains = onlySeats ? trains.filter(hasSeats) : trains;
+  const visibleTrains = trains.filter((train) => {
+    if (onlySeats && !hasSeats(train)) return false;
+    if (onlyExactStations && expectedFrom && expectedTo) {
+      if (
+        fixStationCode(train?.from?.code) !== expectedFrom ||
+        fixStationCode(train?.to?.code) !== expectedTo
+      ) {
+        return false;
+      }
+    }
+    if (onlyPremium || onlySuperfast) {
+      const type = getTrainType(train?.trainNumber, train?.trainName);
+      if (!((onlyPremium && type === "premium") || (onlySuperfast && type === "superfast"))) {
+        return false;
+      }
+    }
+    return true;
+  });
+  const withSeats = visibleTrains.filter(hasSeats).length;
 
   const template = `minmax(11rem, 2.2fr) minmax(10rem, 1.2fr) repeat(${columns.length}, minmax(4.75rem, 1fr))`;
 
@@ -393,29 +497,68 @@ export default function AvailabilityResults({ trains, date, quota }) {
     <Wrapper>
       <SummaryRow>
         <Typography variant="body2" color="text.primary">
-          <Count>{trains.length}</Count>{" "}
-          {trains.length === 1 ? TEXT.results.train : TEXT.results.trains}
+          <Count>{visibleTrains.length}</Count>{" "}
+          {visibleTrains.length === 1 ? TEXT.results.train : TEXT.results.trains}
           {date ? ` ${TEXT.results.on} ${formatTravelDate(date)}` : ""} ·{" "}
           <SeatsCount none={withSeats === 0}>
             {withSeats} {TEXT.results.withSeats}
           </SeatsCount>
         </Typography>
-        <FormControlLabel
-          control={
-            <Checkbox
-              size="small"
-              checked={onlySeats}
-              onChange={(event) => setOnlySeats(event.target.checked)}
+        <FilterGroup>
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={onlyPremium}
+                onChange={(event) => setOnlyPremium(event?.target?.checked ?? false)}
+              />
+            }
+            label={TEXT.results.onlyPremium}
+            slotProps={{ typography: { variant: "body2", color: "text.secondary" } }}
+          />
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={onlySuperfast}
+                onChange={(event) => setOnlySuperfast(event?.target?.checked ?? false)}
+              />
+            }
+            label={TEXT.results.onlySuperfast}
+            slotProps={{ typography: { variant: "body2", color: "text.secondary" } }}
+          />
+          {expectedFrom && expectedTo ? (
+            <FormControlLabel
+              control={
+                <Checkbox
+                  size="small"
+                  checked={onlyExactStations}
+                  onChange={(event) => setOnlyExactStations(event?.target?.checked ?? false)}
+                />
+              }
+              label={`${TEXT.results.onlyExactStations} (${expectedFrom} → ${expectedTo})`}
+              slotProps={{ typography: { variant: "body2", color: "text.secondary" } }}
             />
-          }
-          label={TEXT.results.onlySeats}
-          slotProps={{ typography: { variant: "body2", color: "text.secondary" } }}
-        />
+          ) : null}
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={onlySeats}
+                onChange={(event) => setOnlySeats(event?.target?.checked ?? false)}
+              />
+            }
+            label={TEXT.results.onlySeats}
+            slotProps={{ typography: { variant: "body2", color: "text.secondary" } }}
+          />
+        </FilterGroup>
       </SummaryRow>
 
       {visibleTrains.length === 0 ? (
         <EmptyMessage variant="body2">
-          {TEXT.results.noSeats}
+          {onlyPremium || onlySuperfast || onlyExactStations
+            ? TEXT.results.noFilterMatch
+            : TEXT.results.noSeats}
         </EmptyMessage>
       ) : (
         <Frame>
@@ -441,6 +584,27 @@ export default function AvailabilityResults({ trains, date, quota }) {
                     <BadgeSlot>
                       <TrainBadge number={train?.trainNumber} name={train?.trainName} />
                     </BadgeSlot>
+                    <RunningDaysStrip days={train?.runningDays} />
+                    {train?.distanceKm || typeof train?.hasPantry === "boolean" ? (
+                      <TrainMetaRow>
+                        {train?.distanceKm ? (
+                          <MetaPill tone="superfast">{train.distanceKm} km</MetaPill>
+                        ) : null}
+                        {train?.distanceKm && train?.durationMinutes > 0 ? (
+                          <MetaPill tone="premium">
+                            {Math.round(train.distanceKm / (train.durationMinutes / 60))} km/h avg
+                          </MetaPill>
+                        ) : null}
+                        {typeof train?.hasPantry === "boolean" ? (
+                          <MetaPill tone={train.hasPantry ? "green" : "amber"}>
+                            <RestaurantOutlinedIcon aria-hidden="true" />
+                            <span>
+                              {train.hasPantry ? TEXT.results.pantry : TEXT.results.noPantry}
+                            </span>
+                          </MetaPill>
+                        ) : null}
+                      </TrainMetaRow>
+                    ) : null}
                   </NameBlock>
 
                   <Journey>

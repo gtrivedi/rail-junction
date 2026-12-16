@@ -180,6 +180,8 @@ export default function AvailabilityCard() {
   const [formError, setFormError] = useState("");
   const [hasSearched, setHasSearched] = useState(false);
   const [resultDate, setResultDate] = useState("");
+  const [resultFrom, setResultFrom] = useState("");
+  const [resultTo, setResultTo] = useState("");
   const { loading, error, result, run } = useLookup();
 
   // Until the user picks a date, use today.
@@ -211,6 +213,8 @@ export default function AvailabilityCard() {
     setFormError("");
     setHasSearched(true);
     setResultDate(searchDate);
+    setResultFrom(fromCode);
+    setResultTo(toCode);
     setResultMode(mode);
     setResultQuota(quota);
 
@@ -409,7 +413,15 @@ export default function AvailabilityCard() {
         </Message>
       ) : null}
 
-      {trains?.length > 0 ? <AvailabilityResults trains={trains} date={resultDate} quota={resultQuota} /> : null}
+      {trains?.length > 0 ? (
+        <AvailabilityResults
+          trains={trains}
+          date={resultDate}
+          quota={resultQuota}
+          fromCode={resultFrom}
+          toCode={resultTo}
+        />
+      ) : null}
 
       {emuData ? <EmuResults data={emuData} /> : null}
 

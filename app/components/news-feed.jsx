@@ -12,19 +12,30 @@ import { SECTION } from "@/lib/sections";
 
 const Section = styled("section")(({ theme }) => ({
   scrollMarginTop: theme.spacing(3),
-  marginTop: theme.spacing(6),
-  padding: theme.spacing(3),
+  marginTop: theme.spacing(5),
+  padding: theme.spacing(2),
   border: `1px solid ${theme.vars.palette.surface.rose.border}`,
   borderRadius: 16,
   backgroundColor: theme.vars.palette.surface.rose.bg,
+  [theme.breakpoints.up("sm")]: {
+    marginTop: theme.spacing(6),
+    padding: theme.spacing(3),
+  },
 }));
 
 const HeaderRow = styled("div")(({ theme }) => ({
   display: "flex",
-  alignItems: "flex-start",
-  justifyContent: "space-between",
-  gap: theme.spacing(2),
+  flexDirection: "column",
+  gap: theme.spacing(1.5),
+  [theme.breakpoints.up("sm")]: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    justifyContent: "space-between",
+    gap: theme.spacing(2),
+  },
 }));
+
+const HeaderText = styled("div")({ minWidth: 0 });
 
 const Heading = styled(Typography)({ fontSize: "1.25rem", fontWeight: 600, lineHeight: 1.5 });
 
@@ -33,7 +44,13 @@ const Note = styled(Typography)(({ theme }) => ({
   color: theme.vars.palette.text.secondary,
 }));
 
-const Arrows = styled("div")(({ theme }) => ({ display: "flex", gap: theme.spacing(1), flexShrink: 0 }));
+const Arrows = styled("div")(({ theme }) => ({
+  display: "flex",
+  gap: theme.spacing(1),
+  flexShrink: 0,
+  alignSelf: "flex-end",
+  [theme.breakpoints.up("sm")]: { alignSelf: "flex-start" },
+}));
 
 const ArrowButton = styled(IconButton)(({ theme }) => ({
   width: 40,
@@ -160,12 +177,12 @@ export default function NewsFeed({ stories = [] }) {
   return (
     <Section id={SECTION.news} aria-labelledby="news-heading">
       <HeaderRow>
-        <div>
+        <HeaderText>
           <Heading component="h2" id="news-heading">
             {TEXT.news.heading}
           </Heading>
           <Note variant="body2">{TEXT.news.note}</Note>
-        </div>
+        </HeaderText>
 
         {hasStories ? (
           <Arrows>

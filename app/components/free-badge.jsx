@@ -24,6 +24,8 @@ const puff = keyframes`
 const Scene = styled("svg")({
   display: "block",
   width: 244,
+  maxWidth: "100%",
+  height: "auto",
   height: "auto",
   overflow: "visible",
   flexShrink: 0,

@@ -9,19 +9,17 @@ import LocationOnOutlinedIcon from "@mui/icons-material/LocationOnOutlined";
 import WarningAmberRoundedIcon from "@mui/icons-material/WarningAmberRounded";
 import { styled } from "@mui/material/styles";
 import { CITY_GUIDES } from "@/lib/city-guides";
+import { TEXT } from "@/lib/constants";
 import { formatDuration } from "@/lib/format";
+import { PAGES } from "@/lib/pages";
 import { SECTION } from "@/lib/sections";
 import { STATIONS, fixStationCode, getStationName } from "@/lib/stations";
 import { isValidStationCode, normalizeStationCode } from "@/lib/validators";
+import { useAppContext } from "./app-context";
 import Card, { ErrorMessage } from "./card";
 import StationInput from "./station-input";
 import TrainLoader from "./train-loader";
-import { PrimaryButton } from "./ui";
-import { useToday } from "./use-today";
-
-const forwardAllBut = (...names) => ({
-  shouldForwardProp: (prop) => !names.includes(prop),
-});
+import { PrimaryButton, forwardAllBut } from "./ui";
 
 const Form = styled("form")(({ theme }) => ({
   display: "grid",
@@ -178,13 +176,17 @@ const RoutesLine = styled("p")(({ theme }) => ({
   "& svg": { fontSize: 15, flexShrink: 0, marginTop: 2 },
 }));
 
-const StationRight = styled("div")({
+const StationRight = styled("div")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
-  alignItems: "flex-end",
-  textAlign: "right",
+  alignItems: "flex-start",
+  textAlign: "left",
   flexShrink: 0,
-});
+  [theme.breakpoints.up("sm")]: {
+    alignItems: "flex-end",
+    textAlign: "right",
+  },
+}));
 
 const TrainCount = styled("span")(({ theme }) => ({
   fontSize: "1.5rem",
@@ -257,7 +259,7 @@ const extractCode = (text) => {
 };
 
 // Finds a curated city guide for a station code, or builds one from the station list by city name.
-const resolveCityForStation = (code) => {
+const resolveCityForStation = (code, maxFallbackStations = 8) => {
   if (!code) return null;
   const curated = CITY_GUIDES.find((guide) =>
     guide?.stations?.some((station) => station?.code === code),
@@ -270,7 +272,7 @@ const resolveCityForStation = (code) => {
     (s) =>
       s?.code === code ||
       (cityWord?.length >= 3 && s?.name?.toUpperCase()?.startsWith(`${cityWord.toUpperCase()} `)),
-  ).slice(0, 8);
+  ).slice(0, maxFallbackStations);
 
   const list = matches.length > 0 ? matches : [{ code, name: fullName }];
   return {
@@ -292,15 +294,18 @@ const resolveCityForStation = (code) => {
 
 // Fetches today's direct trains from each station in the city (one request per station).
 // The same train can come back from more than one station's query, so it is counted once.
-const fetchCityRuns = async (stationCodes, toCode, date) => {
+const fetchCityRuns = async (stationCodes, toCode, date, { apiRoutes, buildApiUrl, defaultQuota }) => {
   const settled = await Promise.allSettled(
     stationCodes.map(async (fromCode) => {
-      const response = await fetch(
-        `/api/availability?from=${fromCode}&to=${toCode}&date=${date}&quota=GN`,
-        { cache: "no-store" },
-      );
+      const url = buildApiUrl(apiRoutes?.availability, {
+        from: fromCode,
+        to: toCode,
+        date,
+        quota: defaultQuota,
+      });
+      const response = await fetch(url, { cache: "no-store" });
       const body = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(body?.error ?? "Could not load trains for this station.");
+      if (!response.ok) throw new Error(body?.error ?? TEXT.cards.cityGuide.loadError);
       return Array.isArray(body?.data) ? body.data : [];
     }),
   );
@@ -324,7 +329,8 @@ const fetchCityRuns = async (stationCodes, toCode, date) => {
 };
 
 export default function CityGuideCard() {
-  const today = useToday();
+  const { today, config, apiRoutes, buildApiUrl } = useAppContext();
+  const copy = TEXT.cards.cityGuide;
   const [cityInput, setCityInput] = useState("");
   const [destInput, setDestInput] = useState("");
   const [activeStation, setActiveStation] = useState("");
@@ -335,7 +341,10 @@ export default function CityGuideCard() {
   const [error, setError] = useState("");
   const requestRef = useRef(0);
 
-  const city = useMemo(() => resolveCityForStation(activeStation), [activeStation]);
+  const city = useMemo(
+    () => resolveCityForStation(activeStation, config?.maxFallbackCityStations),
+    [activeStation, config?.maxFallbackCityStations],
+  );
 
   const handleSubmit = (event) => {
     event?.preventDefault?.();
@@ -352,11 +361,17 @@ export default function CityGuideCard() {
       setCityTrains(null);
       setFailedStations(0);
       const stationCodes =
-        resolveCityForStation(fromCode)?.stations?.map((station) => station?.code).filter(Boolean) ?? [fromCode];
-      fetchCityRuns(stationCodes, toCode, today).then(({ trains, failed }) => {
+        resolveCityForStation(fromCode, config?.maxFallbackCityStations)
+          ?.stations?.map((station) => station?.code)
+          .filter(Boolean) ?? [fromCode];
+      fetchCityRuns(stationCodes, toCode, today, {
+        apiRoutes,
+        buildApiUrl,
+        defaultQuota: config?.defaultQuota,
+      }).then(({ trains, failed }) => {
         if (requestId !== requestRef.current) return;
         if (failed === stationCodes.length) {
-          setError("Could not load today's trains. Please try again.");
+          setError(copy.loadError);
         } else {
           setCityTrains(trains);
           setFailedStations(failed);
@@ -440,26 +455,26 @@ export default function CityGuideCard() {
     <Card
       id={SECTION.cityGuide}
       tone="teal"
-      title="City guide"
-      description="Pick any station to see all long-distance stations in its city, and optionally rank them by direct trains to your destination."
+      title={copy.title}
+      description={copy.description}
     >
       <Form onSubmit={handleSubmit}>
         <StationInput
-          label="City or station"
+          label={copy.stationLabel}
           value={cityInput}
           onChange={setCityInput}
-          placeholder="e.g. New Delhi, Mumbai, Kolkata"
+          placeholder={copy.stationPlaceholder}
           showSearchIcon
         />
         <StationInput
-          label="Going to (optional)"
+          label={copy.destLabel}
           value={destInput}
           onChange={setDestInput}
-          placeholder="e.g. Kanpur Central, Patna, Varanasi"
+          placeholder={copy.destPlaceholder}
           showSearchIcon
         />
         <PrimaryButton inlineFrom="md" disabled={loading}>
-          Check city guide
+          {copy.submit}
         </PrimaryButton>
       </Form>
 
@@ -479,13 +494,13 @@ export default function CityGuideCard() {
               <GuideSubtitle>
                 {activeDest
                   ? `Ranked by today's direct trains to ${destName} (${activeDest}).${
-                      failedStations > 0 ? " Some stations failed to load, so their counts may be low." : ""
+                      failedStations > 0 ? copy.partialError : ""
                     }`
-                  : "Add a destination above to rank these stations by direct trains."}
+                  : copy.addDestHint}
               </GuideSubtitle>
             </div>
             <ClearChip type="button" onClick={handleClear}>
-              <span>Clear</span>
+              <span>{copy.clear}</span>
               <CloseIcon aria-hidden="true" />
             </ClearChip>
           </ActiveBar>
@@ -547,15 +562,15 @@ export default function CityGuideCard() {
                           ) : null}
                           <ActionRow>
                             <ActionLink
-                              href={`/station-explorer?station=${encodeURIComponent(station?.code ?? "")}`}
+                              href={`${PAGES.stationExplorer.path}?${config?.stationBoardQueryKey}=${encodeURIComponent(station?.code ?? "")}`}
                             >
-                              See trains <ArrowForwardIcon aria-hidden="true" />
+                              {copy.seeTrains} <ArrowForwardIcon aria-hidden="true" />
                             </ActionLink>
-                            <ActionLink href="/seat-availability">₹ Fares</ActionLink>
+                            <ActionLink href={PAGES.availability.path}>{copy.fares}</ActionLink>
                           </ActionRow>
                         </>
                       ) : (
-                        <NoDirect>No direct trains</NoDirect>
+                        <NoDirect>{copy.noDirect}</NoDirect>
                       )}
                     </StationRight>
                   ) : null}
@@ -568,7 +583,7 @@ export default function CityGuideCard() {
             <MixUpBox>
               <MixUpHeading>
                 <WarningAmberRoundedIcon aria-hidden="true" />
-                Easy to mix up in {city?.name}
+                {copy.mixUpPrefix} {city?.name}
               </MixUpHeading>
               <MixUpList>
                 {city.mixUps.map((tip) => (

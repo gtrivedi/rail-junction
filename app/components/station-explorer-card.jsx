@@ -5,6 +5,7 @@ import { styled } from "@mui/material/styles";
 import { TEXT } from "@/lib/constants";
 import { isValidStationCode, normalizeStationCode } from "@/lib/validators";
 import { SECTION } from "@/lib/sections";
+import { useAppContext } from "./app-context";
 import Card, { ErrorMessage, Hint, UpdatedAt } from "./card";
 import StationBoard from "./station-board";
 import StationInput from "./station-input";
@@ -22,19 +23,20 @@ const Form = styled("form")(({ theme }) => ({
 const Results = styled("div")(({ theme }) => ({ marginTop: theme.spacing(3) }));
 
 export default function StationExplorerCard() {
+  const { config, apiRoutes, buildApiUrl } = useAppContext();
   const [station, setStation] = useState("");
   const [formError, setFormError] = useState("");
   const { loading, error, result, run } = useLookup();
 
   useEffect(() => {
-    const param = new URLSearchParams(window.location.search).get("station");
+    const param = new URLSearchParams(window.location.search).get(config?.stationBoardQueryKey);
     const code = normalizeStationCode(param);
     if (!isValidStationCode(code)) return;
     Promise.resolve().then(() => {
       setStation(code);
-      run(`/api/station-board?${new URLSearchParams({ code })}`);
+      run(buildApiUrl(apiRoutes?.stationBoard, { code }));
     });
-  }, [run]);
+  }, [apiRoutes?.stationBoard, buildApiUrl, config?.stationBoardQueryKey, run]);
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -46,7 +48,7 @@ export default function StationExplorerCard() {
     }
 
     setFormError("");
-    run(`/api/station-board?${new URLSearchParams({ code })}`);
+    run(buildApiUrl(apiRoutes?.stationBoard, { code }));
   };
 
   const board = result?.data;

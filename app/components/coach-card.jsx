@@ -12,7 +12,7 @@ import { SECTION } from "@/lib/sections";
 import Card, { ErrorMessage, Hint, TrainHeader, UpdatedAt } from "./card";
 import TrainInput from "./train-input";
 import TrainLoader from "./train-loader";
-import { LabeledTextField, PrimaryButton } from "./ui";
+import { LabeledTextField, PrimaryButton, forwardAllBut } from "./ui";
 import { useLookup } from "./use-lookup";
 
 const RAKE_LABELS = {
@@ -20,10 +20,6 @@ const RAKE_LABELS = {
   ICF: TEXT.cards.coach.icf,
   TRAINSET: TEXT.cards.coach.trainset,
 };
-
-const forwardAllBut = (...names) => ({
-  shouldForwardProp: (prop) => !names.includes(prop),
-});
 
 const Form = styled("form")(({ theme }) => ({
   display: "grid",

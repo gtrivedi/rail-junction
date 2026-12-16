@@ -1,12 +1,12 @@
 "use client";
 
 import Container from "@mui/material/Container";
-import Typography from "@mui/material/Typography";
 import { styled } from "@mui/material/styles";
 import AvailabilityCard from "./availability-card";
 import CityGuideCard from "./city-guide-card";
 import CoachCard from "./coach-card";
 import FaqSection from "./faq-section";
+import { HomeHero, HomeShowcase } from "./home-showcase";
 import KeyNotice from "./key-notice";
 import LiveStatusCard from "./live-status-card";
 import NewsFeed from "./news-feed";
@@ -14,25 +14,14 @@ import PnrCard from "./pnr-card";
 import SiteFooter from "./site-footer";
 import SiteHeader from "./site-header";
 import StationExplorerCard from "./station-explorer-card";
-import { HOME_HEADING } from "@/lib/site";
 
 const Page = styled(Container)(({ theme }) => ({
-  paddingTop: theme.spacing(4),
+  paddingTop: theme.spacing(3),
   paddingBottom: theme.spacing(4),
   [theme.breakpoints.up("lg")]: {
-    paddingTop: theme.spacing(6),
+    paddingTop: theme.spacing(5),
     paddingBottom: theme.spacing(6),
   },
-}));
-
-const Heading = styled(Typography)(({ theme }) => ({
-  marginBottom: theme.spacing(3),
-  textAlign: "center",
-  fontSize: "1.75rem",
-  fontWeight: 700,
-  letterSpacing: "-0.02em",
-  lineHeight: 1.25,
-  [theme.breakpoints.up("sm")]: { fontSize: "2.125rem" },
 }));
 
 // minmax(0, 1fr) lets the column shrink, so the scrolling date strip can't stretch the page.
@@ -50,13 +39,13 @@ const FullWidth = styled("div")(({ theme }) => ({
   [theme.breakpoints.up("lg")]: { gridColumn: "1 / -1" },
 }));
 
-// One page, three tools side by side (stacked on small screens).
+// Home page: hero + tool overview, all live interactive tools, showcase, news, and FAQ.
 export default function HomeView({ configured, stories }) {
   return (
     <>
       <SiteHeader />
       <Page component="main" maxWidth="xl">
-        <Heading component="h1">{HOME_HEADING}</Heading>
+        <HomeHero />
 
         <KeyNotice configured={configured} />
 
@@ -76,6 +65,8 @@ export default function HomeView({ configured, stories }) {
             <CoachCard />
           </FullWidth>
         </Tools>
+
+        <HomeShowcase />
 
         <NewsFeed stories={stories} />
 

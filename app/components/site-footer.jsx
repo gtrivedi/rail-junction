@@ -4,7 +4,6 @@ import Link from "next/link";
 import FacebookIcon from "@mui/icons-material/Facebook";
 import InstagramIcon from "@mui/icons-material/Instagram";
 import LinkedInIcon from "@mui/icons-material/LinkedIn";
-import TrainIcon from "@mui/icons-material/Train";
 import XIcon from "@mui/icons-material/X";
 import YouTubeIcon from "@mui/icons-material/YouTube";
 import Container from "@mui/material/Container";
@@ -13,6 +12,7 @@ import { styled } from "@mui/material/styles";
 import { SOCIAL_LINKS, TEXT } from "@/lib/constants";
 import { TOOL_PAGES } from "@/lib/pages";
 import { SECTION } from "@/lib/sections";
+import { IndiaFlag, TrainLogoMark } from "./ui";
 import { useToday } from "./use-today";
 
 const SOCIAL_SIZE = 36;
@@ -67,8 +67,8 @@ const BrandBlock = styled("div")(({ theme }) => ({
   [theme.breakpoints.up("md")]: { alignItems: "flex-start", textAlign: "left" },
 }));
 
-const Brand = styled("p")(({ theme }) => ({
-  display: "flex",
+const Brand = styled(Link)(({ theme }) => ({
+  display: "inline-flex",
   alignItems: "center",
   gap: theme.spacing(1),
   margin: 0,
@@ -76,9 +76,22 @@ const Brand = styled("p")(({ theme }) => ({
   fontWeight: 700,
   letterSpacing: "-0.01em",
   color: "var(--footer-heading)",
+  textDecoration: "none",
+  borderRadius: 8,
+  "& .rj-train-lamp": { fill: "#0f172a", transition: "fill 180ms ease, filter 180ms ease" },
+  "& .rj-train-beam": { transition: "opacity 180ms ease" },
+  "&:hover .rj-train-lamp": {
+    fill: "#fef08a",
+    filter: "drop-shadow(0 0 4px #fde047)",
+  },
+  "&:hover .rj-train-beam": { opacity: 0.45 },
+  "&:focus-visible": { outline: "2px solid var(--footer-accent)", outlineOffset: 4 },
 }));
 
-const BrandIcon = styled(TrainIcon)({ color: "var(--footer-accent)", fontSize: 28 });
+const BrandIconWrap = styled("span")({
+  display: "inline-flex",
+  color: "var(--footer-accent)",
+});
 
 const Accent = styled("span")({ color: "var(--footer-accent)" });
 
@@ -193,8 +206,10 @@ export default function SiteFooter() {
       <Inner maxWidth="xl">
         <Columns>
           <BrandBlock>
-            <Brand>
-              <BrandIcon />
+            <Brand href="/" aria-label={`${TEXT.site.name} ${TEXT.nav.homeLabel}`}>
+              <BrandIconWrap aria-hidden="true">
+                <TrainLogoMark size={28} />
+              </BrandIconWrap>
               <span>
                 {TEXT.site.lead} <Accent>{TEXT.site.accent}</Accent>
               </span>
@@ -250,9 +265,12 @@ export default function SiteFooter() {
 
         <Bottom>
           <Disclaimer variant="caption">{TEXT.site.disclaimer}</Disclaimer>
-          <Copyright variant="caption">
-            © {TEXT.site.name}
-            {year ? ` ${year}` : ""} - All rights reserved
+          <Copyright variant="caption" style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <span>
+              © {TEXT.site.name}
+              {year ? ` ${year}` : ""} · Made in India
+            </span>
+            <IndiaFlag />
           </Copyright>
         </Bottom>
       </Inner>
