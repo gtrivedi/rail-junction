@@ -315,7 +315,7 @@ const fetchCityRuns = async (stationCodes, toCode, date, { apiRoutes, buildApiUr
   for (const item of settled) {
     if (item.status !== "fulfilled") continue;
     for (const train of item.value) {
-      const key = `${train?.trainNumber}-${train?.from?.code}-${train?.to?.code}-${train?.from?.time ?? ""}`;
+      const key = `${train?.trainNumber ?? ""}-${train?.from?.code ?? ""}-${train?.to?.code ?? ""}-${train?.from?.time ?? ""}`;
       if (seen.has(key)) continue;
       seen.add(key);
       trains.push(train);
@@ -379,7 +379,6 @@ export default function CityGuideCard() {
         setLoading(false);
       });
     } else {
-      requestRef.current += 1;
       setActiveDest("");
       setCityTrains(null);
       setError("");

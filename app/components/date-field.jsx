@@ -196,11 +196,15 @@ export default function DateField({ label, value = "", onChange, min = "" }) {
     }
   };
 
+  const parsedDate = value ? new Date(`${value}T00:00:00Z`) : null;
+  const formattedValue =
+    parsedDate && !Number.isNaN(parsedDate.getTime()) ? dayFormat.format(parsedDate) : "";
+
   return (
     <>
       <LabeledTextField
         label={label}
-        value={value ? dayFormat.format(new Date(`${value}T00:00:00Z`)) : ""}
+        value={formattedValue}
         placeholder={TEXT.shared.calendar.placeholder}
         autoComplete="off"
         slotProps={{
