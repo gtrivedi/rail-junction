@@ -141,9 +141,20 @@ const MoreLink = styled(Link)(({ theme }) => ({
   },
 }));
 
+const TwoColRow = styled("div")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(3),
+  marginTop: theme.spacing(4),
+  "& > section": { marginTop: 0 },
+  [theme.breakpoints.up("md")]: {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
+}));
+
 // One page per tool, so each one can be found, shared and indexed on its own address.
 export default function ToolPage({ page, configured, children }) {
-  const otherTools = TOOL_PAGES.filter((tool) => tool.path !== page.path);
+  const otherTools = TOOL_PAGES.filter((tool) => tool?.path !== page?.path);
 
   return (
     <>
@@ -168,21 +179,39 @@ export default function ToolPage({ page, configured, children }) {
 
         <Tool>{children}</Tool>
 
-        {page.steps.length > 0 ? (
-          <Info aria-labelledby="how-heading" tone="indigo">
-            <SectionHeading component="h2" id="how-heading">
-              {TEXT.nav.howItWorks}
+        <TwoColRow>
+          {page.steps.length > 0 ? (
+            <Info aria-labelledby="how-heading" tone="indigo">
+              <SectionHeading component="h2" id="how-heading">
+                {TEXT.nav.howItWorks}
+              </SectionHeading>
+              <Steps>
+                {page.steps.map((step) => (
+                  <Step key={step} component="li" variant="body2">
+                    <StepArrow aria-hidden="true" />
+                    <span>{step}</span>
+                  </Step>
+                ))}
+              </Steps>
+            </Info>
+          ) : null}
+
+          <Info aria-labelledby="more-heading" tone="sky">
+            <SectionHeading component="h2" id="more-heading">
+              {TEXT.nav.moreTools}
             </SectionHeading>
-            <Steps>
-              {page.steps.map((step) => (
-                <Step key={step} component="li" variant="body2">
-                  <StepArrow aria-hidden="true" />
-                  <span>{step}</span>
-                </Step>
+            <MoreList>
+              {otherTools.map((tool) => (
+                <li key={tool.path}>
+                  <MoreLink href={tool.path}>
+                    {tool.name}
+                    <ArrowForwardIcon aria-hidden="true" />
+                  </MoreLink>
+                </li>
               ))}
-            </Steps>
+            </MoreList>
           </Info>
-        ) : null}
+        </TwoColRow>
 
         {page.faq.length > 0 ? (
           <Info aria-labelledby="page-faq-heading" tone="teal">
@@ -192,22 +221,6 @@ export default function ToolPage({ page, configured, children }) {
             <FaqList items={page.faq} />
           </Info>
         ) : null}
-
-        <Info aria-labelledby="more-heading" tone="sky">
-          <SectionHeading component="h2" id="more-heading">
-            {TEXT.nav.moreTools}
-          </SectionHeading>
-          <MoreList>
-            {otherTools.map((tool) => (
-              <li key={tool.path}>
-                <MoreLink href={tool.path}>
-                  {tool.name}
-                  <ArrowForwardIcon aria-hidden="true" />
-                </MoreLink>
-              </li>
-            ))}
-          </MoreList>
-        </Info>
       </Page>
 
       <SiteFooter />

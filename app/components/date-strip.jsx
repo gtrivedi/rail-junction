@@ -31,14 +31,17 @@ const Strip = styled("div")(({ theme }) => ({
 
 const DayButton = styled(ToggleButton)(({ theme }) => ({
   flexShrink: 0,
-  display: "block",
-  padding: theme.spacing(0.75, 1.25),
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  minWidth: 84,
+  padding: theme.spacing(0.875, 1.5),
   borderRadius: 12,
   border: `1px solid ${theme.vars.palette.divider}`,
   backgroundColor: theme.vars.palette.background.paper,
   color: theme.vars.palette.text.primary,
   fontSize: "0.8125rem",
-  lineHeight: 1.2,
+  lineHeight: 1.25,
   textAlign: "center",
   textTransform: "none",
   "&.Mui-selected, &.Mui-selected:hover": {
@@ -54,11 +57,38 @@ const DayButton = styled(ToggleButton)(({ theme }) => ({
 }));
 
 const Line = styled("span")({ display: "block", whiteSpace: "nowrap" });
-const Weekday = styled(Line)({ fontWeight: 500 });
+const Weekday = styled(Line)({ fontWeight: 600 });
+const TrainCount = styled("span")(({ theme }) => ({
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  minWidth: 26,
+  marginTop: 4,
+  padding: "1px 8px",
+  borderRadius: 999,
+  fontSize: "0.75rem",
+  fontWeight: 800,
+  backgroundColor: theme.vars.palette.surface.emerald.bg,
+  color: theme.vars.palette.surface.emerald.accent,
+  border: `1px solid ${theme.vars.palette.surface.emerald.border}`,
+  ".Mui-selected &": {
+    backgroundColor: "rgba(255, 255, 255, 0.22)",
+    color: theme.vars.palette.primary.contrastText,
+    borderColor: "rgba(255, 255, 255, 0.35)",
+  },
+}));
+
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
 // Row of buttons: the selected date plus 5 days before and 15 days after.
 // Days before today can't be booked or checked, so they are shown but disabled.
-export default function DateStrip({ selectedDate, today, onSelect }) {
+export default function DateStrip({
+  selectedDate,
+  today,
+  onSelect,
+  countsByDate = null,
+  countsByWeekday = null,
+}) {
   const containerRef = useRef(null);
 
   // Keep the selected date in the middle of the row when it scrolls sideways.
@@ -89,6 +119,9 @@ export default function DateStrip({ selectedDate, today, onSelect }) {
         const isSelected = date === selectedDate;
         const isPast = date < today;
         const day = new Date(`${date}T00:00:00Z`);
+        const weekdayCode = WEEKDAYS[day.getUTCDay()];
+        const rawCount = countsByDate?.[date] ?? countsByWeekday?.[weekdayCode];
+        const count = !isPast && Number.isFinite(rawCount) ? rawCount : null;
 
         return (
           <DayButton
@@ -102,6 +135,7 @@ export default function DateStrip({ selectedDate, today, onSelect }) {
           >
             <Weekday>{date === today ? TEXT.results.today : weekdayFormat.format(day)}</Weekday>
             <Line>{dayMonthFormat.format(day)}</Line>
+            {count !== null ? <TrainCount>{count}</TrainCount> : null}
           </DayButton>
         );
       })}

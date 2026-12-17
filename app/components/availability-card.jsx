@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import DirectionsRailwayIcon from "@mui/icons-material/DirectionsRailway";
 import RouteIcon from "@mui/icons-material/Route";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import TrainIcon from "@mui/icons-material/Train";
@@ -23,7 +22,6 @@ import { SECTION } from "@/lib/sections";
 import Card, { ErrorMessage, Hint, UpdatedAt } from "./card";
 import DateField from "./date-field";
 import DateStrip from "./date-strip";
-import EmuResults from "./emu-results";
 import FreeBadge from "./free-badge";
 import StationInput from "./station-input";
 import TrainInput from "./train-input";
@@ -43,11 +41,6 @@ const Form = styled("form")(({ theme }) => ({
 }));
 
 const Column = styled("div")({ minWidth: 0 });
-
-// Without the quota field (EMU tab) the date takes both field columns, so the button stays at the end.
-const WideColumn = styled(Column)(({ theme }) => ({
-  [theme.breakpoints.up("lg")]: { gridColumn: "1 / 3" },
-}));
 
 // Below lg the button comes after the date strip (order 1); from lg it sits beside the fields.
 const ButtonColumn = styled("div")(({ theme }) => ({
@@ -218,11 +211,6 @@ export default function AvailabilityCard() {
     setResultMode(mode);
     setResultQuota(quota);
 
-    if (mode === "emu") {
-      run(`/api/emu?${new URLSearchParams({ from: fromCode, to: toCode, date: searchDate })}`);
-      return;
-    }
-
     const query = new URLSearchParams({ from: fromCode, to: toCode, date: searchDate, quota });
     if (trainNumber) query.set("train", trainNumber);
     run(`/api/availability?${query}`);
@@ -255,10 +243,8 @@ export default function AvailabilityCard() {
   };
 
   const isTrainMode = mode === "train";
-  const isEmuMode = mode === "emu";
   const showResult = resultMode === mode;
-  const trains = showResult && !isEmuMode ? result?.data : undefined;
-  const emuData = showResult && isEmuMode ? result?.data : undefined;
+  const trains = showResult ? result?.data : undefined;
 
   return (
     <Card
@@ -279,11 +265,6 @@ export default function AvailabilityCard() {
             <TrainIcon fontSize="small" />
             <ShortLabel>{TEXT.cards.availability.specificTrainShort}</ShortLabel>
             <FullLabel>{TEXT.cards.availability.specificTrain}</FullLabel>
-          </ToggleButton>
-          <ToggleButton value="emu">
-            <DirectionsRailwayIcon fontSize="small" />
-            <ShortLabel>{TEXT.cards.availability.emuShort}</ShortLabel>
-            <FullLabel>{TEXT.cards.availability.emu}</FullLabel>
           </ToggleButton>
         </ModeSwitch>
       </ModeRow>
@@ -323,58 +304,37 @@ export default function AvailabilityCard() {
               showSearchIcon
             />
           </StationRow>
-          <FieldNote variant="caption">
-            {isEmuMode ? TEXT.cards.availability.emuNote : TEXT.cards.availability.cityNote}
-          </FieldNote>
+          <FieldNote variant="caption">{TEXT.cards.availability.cityNote}</FieldNote>
         </StationBox>
 
-        {isEmuMode ? (
-          <WideColumn>
-            <DateField
-              label={TEXT.cards.availability.date}
-              value={date}
-              onChange={(event) => setPickedDate(event.target.value)}
-              min={today}
-            />
-          </WideColumn>
-        ) : (
-          <>
-            <Column>
-              <DateField
-                label={TEXT.cards.availability.date}
-                value={date}
-                onChange={(event) => setPickedDate(event.target.value)}
-                min={today}
-              />
-            </Column>
+        <Column>
+          <DateField
+            label={TEXT.cards.availability.date}
+            value={date}
+            onChange={(event) => setPickedDate(event.target.value)}
+            min={today}
+          />
+        </Column>
 
-            <Column>
-              <LabeledTextField
-                select
-                label={TEXT.cards.availability.quota}
-                value={quota}
-                onChange={(event) => setQuota(event.target.value)}
-                slotProps={{ select: { native: true } }}
-              >
-                {QUOTAS.map(({ code, label }) => (
-                  <option key={code} value={code}>
-                    {label}
-                  </option>
-                ))}
-              </LabeledTextField>
-            </Column>
-          </>
-        )}
+        <Column>
+          <LabeledTextField
+            select
+            label={TEXT.cards.availability.quota}
+            value={quota}
+            onChange={(event) => setQuota(event.target.value)}
+            slotProps={{ select: { native: true } }}
+          >
+            {QUOTAS.map(({ code, label }) => (
+              <option key={code} value={code}>
+                {label}
+              </option>
+            ))}
+          </LabeledTextField>
+        </Column>
 
         <ButtonColumn>
           <PrimaryButton disabled={loading} inlineFrom="lg">
-            {isEmuMode
-              ? loading
-                ? TEXT.cards.availability.findingEmu
-                : TEXT.cards.availability.findEmu
-              : loading
-                ? TEXT.cards.availability.checking
-                : TEXT.cards.availability.check}
+            {loading ? TEXT.cards.availability.checking : TEXT.cards.availability.check}
           </PrimaryButton>
         </ButtonColumn>
 
@@ -388,28 +348,22 @@ export default function AvailabilityCard() {
           message={
             isTrainMode
               ? TEXT.cards.availability.checkingTrain
-              : isEmuMode
-                ? TEXT.cards.availability.checkingEmu
-                : TEXT.cards.availability.checkingRoute
+              : TEXT.cards.availability.checkingRoute
           }
         />
       ) : null}
       <ErrorMessage>{formError || (showResult ? error : "")}</ErrorMessage>
-      {!loading && !trains && !emuData && !(showResult && error) && !formError ? (
+      {!loading && !trains && !(showResult && error) && !formError ? (
         <Hint>
           {isTrainMode
             ? TEXT.cards.availability.hintTrain
-            : isEmuMode
-              ? TEXT.cards.availability.hintEmu
-              : TEXT.cards.availability.hintRoute}
+            : TEXT.cards.availability.hintRoute}
         </Hint>
       ) : null}
 
       {trains?.length === 0 ? (
         <Message variant="body2">
-          {isTrainMode
-            ? TEXT.results.noTrainOnDate
-            : TEXT.results.noTrains}
+          {isTrainMode ? TEXT.results.noTrainOnDate : TEXT.results.noTrains}
         </Message>
       ) : null}
 
@@ -422,8 +376,6 @@ export default function AvailabilityCard() {
           toCode={resultTo}
         />
       ) : null}
-
-      {emuData ? <EmuResults data={emuData} /> : null}
 
       {showResult ? <UpdatedAt isoTime={result?.meta?.fetchedAt} /> : null}
     </Card>

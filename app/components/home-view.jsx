@@ -6,6 +6,7 @@ import AvailabilityCard from "./availability-card";
 import CityGuideCard from "./city-guide-card";
 import CoachCard from "./coach-card";
 import FaqSection from "./faq-section";
+import FindTrainCard from "./find-train-card";
 import { HomeHero, HomeShowcase } from "./home-showcase";
 import KeyNotice from "./key-notice";
 import LiveStatusCard from "./live-status-card";
@@ -50,6 +51,9 @@ export default function HomeView({ configured, stories }) {
         <KeyNotice configured={configured} />
 
         <Tools>
+          <FullWidth>
+            <FindTrainCard />
+          </FullWidth>
           <FullWidth>
             <AvailabilityCard />
           </FullWidth>

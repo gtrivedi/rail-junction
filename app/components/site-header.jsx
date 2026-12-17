@@ -9,6 +9,7 @@ import DepartureBoardIcon from "@mui/icons-material/DepartureBoard";
 import DirectionsTransitIcon from "@mui/icons-material/DirectionsTransit";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
+import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
 import Container from "@mui/material/Container";
 import Drawer from "@mui/material/Drawer";
@@ -62,19 +63,13 @@ const Brand = styled(Link)(({ theme }) => ({
   "&:focus-visible": { outline: `2px solid ${theme.vars.palette.primary.main}`, outlineOffset: 4 },
 }));
 
-const Logo = styled("span")({
-  display: "grid",
+const Logo = styled("span")(({ theme }) => ({
+  display: "inline-grid",
   placeItems: "center",
   flexShrink: 0,
-  width: 38,
-  height: 38,
-  borderRadius: 10,
-  color: "#ffffff",
-  background: "linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)",
-  boxShadow: "0 3px 10px -2px rgba(79, 70, 229, 0.45)",
+  color: theme.vars.palette.primary.main,
   transition: "transform 150ms ease",
-  "& svg": { fontSize: 21 },
-});
+}));
 
 const Words = styled("span")({ display: "flex", flexDirection: "column", minWidth: 0 });
 
@@ -224,6 +219,7 @@ const MenuList = styled("ul")(({ theme }) => ({
 
 const ICON_BY_PATH = {
   "/": HomeOutlinedIcon,
+  [PAGES.findTrain.path]: SearchOutlinedIcon,
   [PAGES.availability.path]: ConfirmationNumberOutlinedIcon,
   [PAGES.liveStatus.path]: DirectionsTransitIcon,
   [PAGES.stationExplorer.path]: DepartureBoardIcon,
@@ -245,7 +241,7 @@ export default function SiteHeader() {
       <Inner maxWidth="xl">
         <Brand href="/" aria-label={`${TEXT.site.name} ${TEXT.nav.homeLabel}`}>
           <Logo className="rj-logo" aria-hidden="true">
-            <TrainLogoMark size={22} />
+            <TrainLogoMark size={36} />
           </Logo>
           <Words>
             <NameRow>
