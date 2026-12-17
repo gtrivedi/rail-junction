@@ -1,6 +1,7 @@
 import { Geist } from "next/font/google";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
 import Providers from "./providers";
+import { Analytics } from "@vercel/analytics/next";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -50,6 +51,7 @@ export default function RootLayout({ children }) {
     <html lang="en-IN" className={geistSans.variable} data-scroll-behavior="smooth">
       <body>
         <Providers>{children}</Providers>
+        <Analytics />
       </body>
     </html>
   );
