@@ -34,7 +34,7 @@ export default function TrainGamePage() {
 
             <TrainGame />
 
-            <AffiliateStrip path="/coach-position" tone="violet" />
+            <AffiliateStrip path="/train-game" tone="violet" />
           </MainColumn>
         </DesktopShell>
       </Page>

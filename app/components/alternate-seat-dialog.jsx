@@ -56,7 +56,7 @@ const IconBadge = styled("span")(({ theme }) => ({
   borderRadius: 12,
   backgroundColor: theme.vars.palette.surface.emerald.accent,
   color: COLORS.common.white,
-  boxShadow: "0 6px 14px -6px rgba(4, 120, 87, 0.55)",
+  boxShadow: `0 6px 14px -6px ${COLORS.shadows.alternateSeatIconGlow}`,
 }));
 
 const TrainPill = styled("span")(({ theme }) => ({
@@ -152,7 +152,7 @@ const SummaryCard = styled("div")(({ theme }) => ({
   borderRadius: 16,
   border: `1px solid ${theme.vars.palette.surface.emerald.border}`,
   backgroundColor: theme.vars.palette.background.paper,
-  boxShadow: "0 8px 20px -14px rgba(15, 23, 42, 0.25)",
+  boxShadow: `0 8px 20px -14px ${COLORS.shadows.chipHover}`,
 }));
 
 const SeatMeta = styled("div")(({ theme }) => ({
@@ -304,14 +304,25 @@ export default function AlternateSeatDialog({
             </Alert>
             {travelPartners.length > 0 ? (
               <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="flex-end">
+                <Typography
+                  variant="caption"
+                  fontWeight={700}
+                  color="text.secondary"
+                  sx={{ alignSelf: "center", mr: "auto" }}
+                >
+                  Ad · Partner links
+                </Typography>
                 {travelPartners.map((partner) => {
                   const isFlight = partner?.type === "flight";
                   const PartnerIcon = isFlight
                     ? FlightOutlinedIcon
                     : DirectionsBusFilledOutlinedIcon;
-                  const accent = isFlight ? "#0369a1" : "#c2410c";
-                  const bg = isFlight ? "#f0f9ff" : "#fff7ed";
-                  const border = isFlight ? "#bae6fd" : "#fed7aa";
+                  const partnerColors = isFlight
+                    ? COLORS.affiliatePartners.flight
+                    : COLORS.affiliatePartners.bus;
+                  const accent = partnerColors.accent;
+                  const bg = partnerColors.background;
+                  const border = partnerColors.border;
                   return (
                     <AffiliateLink
                       key={partner?.id}

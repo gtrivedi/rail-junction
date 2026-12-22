@@ -1509,6 +1509,15 @@ export default function FindTrainCard() {
                                 marginTop: 10,
                               }}
                             >
+                              <span
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  color: "#475569",
+                                }}
+                              >
+                                Ad · Partner links
+                              </span>
                               {altPartners.map((partner) => {
                                 const isFlight = partner?.type === "flight";
                                 const PartnerIcon = isFlight
