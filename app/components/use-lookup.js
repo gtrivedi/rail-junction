@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import { apiFetch } from "@/lib/human-client";
 
 // Calls one of our /api routes and keeps track of loading / error / result.
 // If you start a new search while an old one is still running, the old one is cancelled.

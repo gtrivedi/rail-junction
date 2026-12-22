@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import AccessTimeIcon from "@mui/icons-material/AccessTime";
 import DarkModeOutlinedIcon from "@mui/icons-material/DarkModeOutlined";
+import DirectionsBusFilledOutlinedIcon from "@mui/icons-material/DirectionsBusFilledOutlined";
+import FlightOutlinedIcon from "@mui/icons-material/FlightOutlined";
 import HistoryIcon from "@mui/icons-material/History";
+import LightbulbOutlinedIcon from "@mui/icons-material/LightbulbOutlined";
 import RestaurantOutlinedIcon from "@mui/icons-material/RestaurantOutlined";
 import SearchIcon from "@mui/icons-material/Search";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
@@ -14,15 +17,21 @@ import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import MenuItem from "@mui/material/MenuItem";
 import Select from "@mui/material/Select";
+import Tooltip from "@mui/material/Tooltip";
 import Typography from "@mui/material/Typography";
 import { keyframes, styled } from "@mui/material/styles";
+import { getAlternativeTravelAffiliates } from "@/lib/affiliates";
 import { COLORS } from "@/lib/colors";
+import { FEATURES } from "@/lib/features";
+import { apiFetch } from "@/lib/human-client";
 import { RUNNING_DAYS } from "@/lib/constants";
 import { formatDuration, formatRupees } from "@/lib/format";
 import { SECTION } from "@/lib/sections";
 import { TRAIN_TYPES, getTrainType } from "@/lib/trains";
 import { isValidStationCode, normalizeStationCode } from "@/lib/validators";
 import { useAppContext } from "./app-context";
+import AffiliateLink from "./affiliate-link";
+import AlternateSeatDialog from "./alternate-seat-dialog";
 import Card from "./card";
 import DateField from "./date-field";
 import DateStrip from "./date-strip";
@@ -387,7 +396,7 @@ const classToneOf = (cls) => {
 const formatClassStatus = (cls) => {
   const raw = String(cls?.detail || cls?.status || "").trim();
   if (!raw) {
-    return cls?.classCode === "GS" ? "General · Unreserved" : "Check seats";
+    return cls?.classCode === "GS" ? "General · Unreserved" : "Status unavailable";
   }
   const availMatch = raw.match(/AVAILABLE[-\s]*(\d+)/i);
   if (availMatch) {
@@ -730,6 +739,33 @@ const ClassCodeTag = styled("span")(({ theme }) => ({
   color: theme.vars.palette.text.primary,
 }));
 
+const ClassCardCol = styled("div")({
+  display: "flex",
+  flexDirection: "column",
+  gap: 6,
+});
+
+const AltSeatBtn = styled("button")(({ theme }) => ({
+  display: "inline-flex",
+  alignItems: "center",
+  justifyContent: "center",
+  gap: 4,
+  padding: "4px 10px",
+  borderRadius: 9,
+  border: `1px solid ${theme.vars.palette.surface.emerald.border}`,
+  backgroundColor: theme.vars.palette.surface.emerald.bg,
+  color: theme.vars.palette.surface.emerald.accent,
+  fontSize: "0.75rem",
+  fontWeight: 700,
+  cursor: "pointer",
+  font: "inherit",
+  transition: "transform 140ms ease, filter 140ms ease",
+  "&:hover": {
+    transform: "translateY(-1px)",
+    filter: "brightness(0.96)",
+  },
+}));
+
 export default function FindTrainCard() {
   const { today, config, apiRoutes, buildApiUrl } = useAppContext();
   const [from, setFrom] = useState("");
@@ -751,6 +787,135 @@ export default function FindTrainCard() {
   const [sortBy, setSortBy] = useState("departure");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [altChecked, setAltChecked] = useState({});
+  const [altModal, setAltModal] = useState({
+    open: false,
+    loading: false,
+    error: "",
+    data: null,
+    trainNumber: "",
+    trainName: "",
+    classCode: "",
+  });
+
+  const handleOpenAlternate = async (train, classCode) => {
+    if (!queried?.date || !train?.trainNumber || !classCode) return;
+    const altKey = `${train.trainNumber}:${classCode}`;
+    const prechecked = altChecked?.[altKey];
+    if (prechecked?.found) {
+      setAltModal({
+        open: true,
+        loading: false,
+        error: "",
+        data: prechecked,
+        trainNumber: train.trainNumber,
+        trainName: train.trainName ?? "",
+        classCode,
+      });
+      return;
+    }
+    setAltModal({
+      open: true,
+      loading: true,
+      error: "",
+      data: null,
+      trainNumber: train.trainNumber,
+      trainName: train.trainName ?? "",
+      classCode,
+    });
+    try {
+      const url = buildApiUrl(apiRoutes.alternateSeat, {
+        train: train.trainNumber,
+        from: train?.from?.code || queried.fromCode,
+        to: train?.to?.code || queried.toCode,
+        date: queried.date,
+        class: classCode,
+        quota: config?.defaultQuota,
+      });
+      const res = await apiFetch(url, { cache: "no-store" });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error ?? "Could not check alternate seats right now.");
+      const payload = body?.data ?? null;
+      setAltChecked((prev) => ({
+        ...prev,
+        [altKey]: payload ?? { found: false },
+      }));
+      setAltModal((prev) => ({ ...prev, loading: false, data: payload }));
+    } catch (err) {
+      setAltModal((prev) => ({
+        ...prev,
+        loading: false,
+        error: err?.message ?? "Could not check alternate seats right now.",
+      }));
+    }
+  };
+
+  // Proactively check wider-station confirmed alternate seats per train (1 batch call per train,
+  // 2 trains at a time) so the "Alternate Seat" CTA is ONLY shown when an option actually exists.
+  useEffect(() => {
+    if (!queried?.date || !Array.isArray(trains) || trains.length === 0) return;
+
+    const controller = new AbortController();
+    const jobs = trains
+      .slice(0, 10)
+      .map((train) => {
+        const eligibleClasses = (train?.classes ?? [])
+          .filter((cls) => {
+            const tone = classToneOf(cls);
+            return (
+              Boolean(cls?.classCode) &&
+              cls.classCode !== "GS" &&
+              tone !== "green" &&
+              cls?.status !== "TRAIN_CANCELLED" &&
+              cls?.status !== "TRAIN_DEPARTED"
+            );
+          })
+          .map((cls) => cls.classCode);
+
+        return eligibleClasses.length > 0 ? { train, classes: eligibleClasses } : null;
+      })
+      .filter(Boolean);
+
+    if (jobs.length === 0) return;
+
+    let cursor = 0;
+    const worker = async () => {
+      while (cursor < jobs.length && !controller.signal.aborted) {
+        const current = jobs[cursor++];
+        const { train, classes } = current;
+        try {
+          const url = buildApiUrl(apiRoutes.alternateSeat, {
+            train: train.trainNumber,
+            from: train?.from?.code || queried.fromCode,
+            to: train?.to?.code || queried.toCode,
+            date: queried.date,
+            classes: classes.join(","),
+            quota: config?.defaultQuota,
+          });
+          const res = await apiFetch(url, { cache: "no-store", signal: controller.signal });
+          const body = await res?.json?.().catch(() => null);
+          if (controller.signal.aborted) return;
+
+          const byClass = body?.data?.byClass;
+          if (res?.ok && byClass && typeof byClass === "object") {
+            setAltChecked((prev) => {
+              const next = { ...prev };
+              for (const code of classes) {
+                next[`${train.trainNumber}:${code}`] = byClass[code] ?? { found: false };
+              }
+              return next;
+            });
+          }
+        } catch {
+          // Ignore aborted/failed background checks; CTA stays hidden unless confirmed available.
+        }
+      }
+    };
+
+    Promise.all([worker(), worker()]);
+
+    return () => controller.abort();
+  }, [trains, queried?.date, queried?.fromCode, queried?.toCode, apiRoutes.alternateSeat, config?.defaultQuota, buildApiUrl]);
 
   const activeDate = date || today;
 
@@ -769,6 +934,7 @@ export default function FindTrainCard() {
 
     setLoading(true);
     setError("");
+    setAltChecked({});
     setSelectedBand(null);
     setSelectedClass(null);
     writeRecentRoute(fromCode, toCode);
@@ -779,7 +945,7 @@ export default function FindTrainCard() {
         date: travelDate,
         quota: config?.defaultQuota,
       });
-      const response = await fetch(url, { cache: "no-store" });
+      const response = await apiFetch(url, { cache: "no-store" });
       const body = await response.json().catch(() => null);
       if (!response.ok) throw new Error(body?.error ?? "Could not load trains right now.");
       const list = Array.isArray(body?.data) ? body.data : [];
@@ -959,6 +1125,7 @@ export default function FindTrainCard() {
           </DateBox>
 
           <PrimaryButton
+            tone={COLORS.cardTones.findTrain}
             type="submit"
             variant="contained"
             inlineFrom="sm"
@@ -1239,19 +1406,148 @@ export default function FindTrainCard() {
                       </JourneyBlock>
                     </TrainTop>
 
-                    {(train?.classes ?? []).length > 0 ? (
-                      <ClassPillsRow>
-                        {(train?.classes ?? []).map((cls, idx) => (
-                          <ClassChip key={cls?.classCode ?? idx} tone={classToneOf(cls)}>
-                            <ClassCodeTag>{cls?.classCode}</ClassCodeTag>
-                            <span style={{ fontWeight: 600 }}>{formatClassStatus(cls)}</span>
-                            {Number.isFinite(cls?.fare) ? (
-                              <strong style={{ marginLeft: 2 }}>{formatRupees(cls.fare)}</strong>
-                            ) : null}
-                          </ClassChip>
-                        ))}
-                      </ClassPillsRow>
-                    ) : null}
+                    {(train?.classes ?? []).length > 0 ? (() => {
+                      const classes = train?.classes ?? [];
+                      const hasAnyAvailableSeat = classes.some(
+                        (cls) => classToneOf(cls) === "green",
+                      );
+                      const eligibleAltClasses = classes.filter((cls) => {
+                        const tone = classToneOf(cls);
+                        return (
+                          Boolean(cls?.classCode) &&
+                          cls.classCode !== "GS" &&
+                          tone !== "green" &&
+                          cls?.status !== "TRAIN_CANCELLED" &&
+                          cls?.status !== "TRAIN_DEPARTED"
+                        );
+                      });
+                      const hasAnyConfirmedAlt = eligibleAltClasses.some(
+                        (cls) => altChecked?.[`${train?.trainNumber}:${cls?.classCode}`]?.found === true,
+                      );
+                      const allEligibleChecked =
+                        eligibleAltClasses.length > 0 &&
+                        eligibleAltClasses.every(
+                          (cls) => altChecked?.[`${train?.trainNumber}:${cls?.classCode}`] !== undefined,
+                        );
+                      const showTravelAlternatives =
+                        FEATURES.affiliates &&
+                        !hasAnyAvailableSeat &&
+                        !hasAnyConfirmedAlt &&
+                        allEligibleChecked;
+                      const altPartners = showTravelAlternatives
+                        ? getAlternativeTravelAffiliates({
+                            fromCode: train?.from?.code || queried?.fromCode,
+                            toCode: train?.to?.code || queried?.toCode,
+                          })
+                        : [];
+
+                      return (
+                        <>
+                          <ClassPillsRow>
+                            {classes.map((cls, idx) => {
+                              const tone = classToneOf(cls);
+                              const altKey = `${train?.trainNumber}:${cls?.classCode}`;
+                              const checked = altChecked?.[altKey];
+                              const isEligibleForAlt =
+                                Boolean(cls?.classCode) &&
+                                cls.classCode !== "GS" &&
+                                tone !== "green" &&
+                                cls?.status !== "TRAIN_CANCELLED" &&
+                                cls?.status !== "TRAIN_DEPARTED";
+                              const showAlt = isEligibleForAlt && checked?.found === true;
+                              const altTooltip = Number.isFinite(checked?.fare)
+                                ? `Confirmed alternate seat in ${cls?.classCode} · ${formatRupees(checked.fare)} — Click to view`
+                                : `Confirmed alternate seat in ${cls?.classCode} — Click to view`;
+                              return (
+                                <ClassCardCol key={cls?.classCode ?? idx}>
+                                  <ClassChip tone={tone}>
+                                    <ClassCodeTag>{cls?.classCode}</ClassCodeTag>
+                                    <span style={{ fontWeight: 600 }}>{formatClassStatus(cls)}</span>
+                                    {Number.isFinite(cls?.fare) ? (
+                                      <strong style={{ marginLeft: 2 }}>{formatRupees(cls.fare)}</strong>
+                                    ) : null}
+                                    {showAlt ? (
+                                      <Tooltip title={altTooltip} arrow placement="top">
+                                        <button
+                                          type="button"
+                                          aria-label={altTooltip}
+                                          onClick={() => handleOpenAlternate(train, cls.classCode)}
+                                          style={{
+                                            display: "inline-grid",
+                                            placeItems: "center",
+                                            width: 24,
+                                            height: 24,
+                                            marginLeft: 5,
+                                            padding: 0,
+                                            borderRadius: "50%",
+                                            border: "1px solid #065f46",
+                                            backgroundColor: "#047857",
+                                            color: "#ffffff",
+                                            boxShadow: "0 2px 6px rgba(4, 120, 87, 0.35)",
+                                            cursor: "pointer",
+                                            flexShrink: 0,
+                                          }}
+                                        >
+                                          <LightbulbOutlinedIcon sx={{ fontSize: 15 }} />
+                                        </button>
+                                      </Tooltip>
+                                    ) : null}
+                                  </ClassChip>
+                                </ClassCardCol>
+                              );
+                            })}
+                          </ClassPillsRow>
+
+                          {altPartners.length > 0 ? (
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                justifyContent: "flex-end",
+                                gap: 8,
+                                flexWrap: "wrap",
+                                marginTop: 10,
+                              }}
+                            >
+                              {altPartners.map((partner) => {
+                                const isFlight = partner?.type === "flight";
+                                const PartnerIcon = isFlight
+                                  ? FlightOutlinedIcon
+                                  : DirectionsBusFilledOutlinedIcon;
+                                const accent = isFlight ? "#0369a1" : "#c2410c";
+                                const bg = isFlight ? "#f0f9ff" : "#fff7ed";
+                                const border = isFlight ? "#bae6fd" : "#fed7aa";
+                                return (
+                                  <AffiliateLink
+                                    key={partner?.id}
+                                    as={AltSeatBtn}
+                                    href={partner?.href}
+                                    partnerId={partner?.id}
+                                    category={partner?.categoryKey}
+                                    placement="find-train-card"
+                                    stationCode={train?.from?.code || queried?.fromCode}
+                                    trainNumber={train?.trainNumber}
+                                    style={{
+                                      textDecoration: "none",
+                                      width: "auto",
+                                      color: accent,
+                                      backgroundColor: bg,
+                                      borderColor: border,
+                                    }}
+                                  >
+                                    <PartnerIcon
+                                      sx={{ fontSize: 16, color: accent }}
+                                      aria-hidden="true"
+                                    />
+                                    <span>{partner?.label}</span>
+                                  </AffiliateLink>
+                                );
+                              })}
+                            </div>
+                          ) : null}
+                        </>
+                      );
+                    })() : null}
                   </TrainCard>
                 );
               })}
@@ -1259,6 +1555,19 @@ export default function FindTrainCard() {
           )}
         </>
       ) : null}
+      <AlternateSeatDialog
+        open={altModal.open}
+        onClose={() => setAltModal((prev) => ({ ...prev, open: false }))}
+        loading={altModal.loading}
+        error={altModal.error}
+        data={altModal.data}
+        trainNumber={altModal.trainNumber}
+        trainName={altModal.trainName}
+        dateLabel={formatDateShort(queried?.date)}
+        classCode={altModal.classCode}
+        fromCode={queried?.fromCode}
+        toCode={queried?.toCode}
+      />
     </Card>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { apiFetch } from "@/lib/human-client";
 import { getKnownTrain } from "@/lib/trains";
 
 // Answers already fetched in this browser tab (a train, or null when not found).

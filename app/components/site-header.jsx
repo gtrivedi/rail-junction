@@ -8,13 +8,19 @@ import ConfirmationNumberOutlinedIcon from "@mui/icons-material/ConfirmationNumb
 import DepartureBoardIcon from "@mui/icons-material/DepartureBoard";
 import DirectionsTransitIcon from "@mui/icons-material/DirectionsTransit";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
+import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
+import LocationCityOutlinedIcon from "@mui/icons-material/LocationCityOutlined";
+import MailOutlineOutlinedIcon from "@mui/icons-material/MailOutlineOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
+import PrivacyTipOutlinedIcon from "@mui/icons-material/PrivacyTipOutlined";
+import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
 import Container from "@mui/material/Container";
 import Drawer from "@mui/material/Drawer";
 import IconButton from "@mui/material/IconButton";
 import { styled } from "@mui/material/styles";
+import { COLORS } from "@/lib/colors";
 import { TEXT } from "@/lib/constants";
 import { PAGES, TOOL_PAGES } from "@/lib/pages";
 import { IndiaFlag, TrainLogoMark, forwardAllBut } from "./ui";
@@ -80,13 +86,17 @@ const NameRow = styled("span")(({ theme }) => ({
 }));
 
 const Name = styled("span")({
-  fontSize: "1.25rem",
-  fontWeight: 800,
-  letterSpacing: "-0.025em",
-  lineHeight: 1.15,
+  fontSize: "1.35rem",
+  fontWeight: 900,
+  letterSpacing: "-0.03em",
+  lineHeight: 1.12,
 });
 
-const Accent = styled("span")(({ theme }) => ({ color: theme.vars.palette.primary.main }));
+const Accent = styled("span")({
+  background: `linear-gradient(90deg, ${COLORS.brand.gradientStart} 0%, ${COLORS.brand.gradientMid} 52%, ${COLORS.brand.gradientEnd} 100%)`,
+  WebkitBackgroundClip: "text",
+  WebkitTextFillColor: "transparent",
+});
 
 const SubLabel = styled("span")(({ theme }) => ({
   display: "none",
@@ -111,46 +121,45 @@ const NavList = styled("ul")(({ theme }) => ({
   listStyle: "none",
 }));
 
-const NavLink = styled(Link, forwardAllBut("active"))(({ theme, active }) => ({
-  display: "inline-flex",
-  alignItems: "center",
-  gap: theme.spacing(0.75),
-  padding: theme.spacing(0.875, 1.375),
-  borderRadius: 10,
-  fontSize: "0.875rem",
-  fontWeight: active ? 700 : 500,
-  textDecoration: "none",
-  whiteSpace: "nowrap",
-  color: active ? "#4338ca" : theme.vars.palette.text.secondary,
-  backgroundColor: active ? "#eef2ff" : "transparent",
-  boxShadow: active ? "inset 0 -2px 0 #4f46e5" : "none",
-  transition: "color 150ms ease, background-color 150ms ease",
-  "& svg": {
-    fontSize: 17,
-    color: active ? "#4f46e5" : theme.vars.palette.text.secondary,
-    transition: "color 150ms ease",
+const NavLink = styled(Link, forwardAllBut("active", "iconColor", "tone"))(
+  ({ theme, active, iconColor, tone }) => {
+    const surface = theme.vars.palette.surface[tone] ?? theme.vars.palette.surface.indigo;
+    return {
+      display: "inline-flex",
+      alignItems: "center",
+      gap: theme.spacing(0.75),
+      padding: theme.spacing(0.875, 1.3),
+      borderRadius: 10,
+      fontSize: "0.875rem",
+      fontWeight: active ? 700 : 600,
+      textDecoration: "none",
+      whiteSpace: "nowrap",
+      color: active ? surface.accent : theme.vars.palette.text.primary,
+      backgroundColor: active ? surface.bg : "transparent",
+      boxShadow: active ? `inset 0 -2px 0 ${iconColor ?? surface.accent}` : "none",
+      transition: "color 150ms ease, background-color 150ms ease, transform 150ms ease",
+      "& svg": {
+        fontSize: 18,
+        color: iconColor ?? surface.accent,
+        transition: "transform 150ms ease",
+      },
+      "&:hover": {
+        color: surface.accent,
+        backgroundColor: theme.vars.palette.action.hover,
+        "& svg": { transform: "scale(1.1)" },
+      },
+      "&:focus-visible": {
+        outline: `2px solid ${surface.accent}`,
+        outlineOffset: 2,
+      },
+      "@media (prefers-reduced-motion: reduce)": {
+        transition: "none",
+        "& svg": { transition: "none" },
+        "&:hover svg": { transform: "none" },
+      },
+    };
   },
-  "&:hover": {
-    color: "#4338ca",
-    backgroundColor: "#f1f5f9",
-    "& svg": { color: "#4f46e5" },
-  },
-  "&:focus-visible": {
-    outline: `2px solid ${theme.vars.palette.primary.main}`,
-    outlineOffset: 2,
-  },
-  ...theme.applyStyles("dark", {
-    color: active ? "#a5b4fc" : theme.vars.palette.text.secondary,
-    backgroundColor: active ? "rgba(99, 102, 241, 0.18)" : "transparent",
-    boxShadow: active ? "inset 0 -2px 0 #a5b4fc" : "none",
-    "& svg": { color: active ? "#a5b4fc" : theme.vars.palette.text.secondary },
-    "&:hover": {
-      color: "#a5b4fc",
-      backgroundColor: "rgba(255, 255, 255, 0.06)",
-      "& svg": { color: "#a5b4fc" },
-    },
-  }),
-}));
+);
 
 const LivePill = styled("span")(({ theme }) => ({
   display: "none",
@@ -221,10 +230,35 @@ const ICON_BY_PATH = {
   "/": HomeOutlinedIcon,
   [PAGES.findTrain.path]: SearchOutlinedIcon,
   [PAGES.availability.path]: ConfirmationNumberOutlinedIcon,
+  [PAGES.pnr.path]: ReceiptLongOutlinedIcon,
   [PAGES.liveStatus.path]: DirectionsTransitIcon,
   [PAGES.stationExplorer.path]: DepartureBoardIcon,
+  [PAGES?.cityGuide?.path ?? "/city-guide"]: LocationCityOutlinedIcon,
   [PAGES.coach.path]: ViewColumnOutlinedIcon,
+  "/about-us": InfoOutlinedIcon,
+  "/privacy-policy": PrivacyTipOutlinedIcon,
+  "/contact-us": MailOutlineOutlinedIcon,
 };
+
+const COLOR_BY_PATH = {
+  "/": COLORS.navIcons.home,
+  [PAGES.findTrain.path]: COLORS.navIcons.findTrain,
+  [PAGES.availability.path]: COLORS.navIcons.availability,
+  [PAGES.pnr.path]: COLORS.navIcons.pnr,
+  [PAGES.liveStatus.path]: COLORS.navIcons.liveStatus,
+  [PAGES.stationExplorer.path]: COLORS.navIcons.stationExplorer,
+  [PAGES?.cityGuide?.path ?? "/city-guide"]: COLORS.navIcons.cityGuide,
+  [PAGES.coach.path]: COLORS.navIcons.coach,
+  "/about-us": COLORS.navIcons.aboutUs,
+  "/privacy-policy": COLORS.navIcons.privacyPolicy,
+  "/contact-us": COLORS.navIcons.contactUs,
+};
+
+const MOBILE_INFO_LINKS = [
+  { path: "/about-us", name: "About Us" },
+  { path: "/privacy-policy", name: "Privacy Policy" },
+  { path: "/contact-us", name: "Contact Us" },
+];
 
 const NAV_LINKS = [
   { path: "/", name: TEXT.nav.home },
@@ -263,6 +297,8 @@ export default function SiteHeader() {
                   <NavLink
                     href={path}
                     active={pathname === path}
+                    iconColor={COLORS.pageThemes[path]?.icon ?? COLOR_BY_PATH[path]}
+                    tone={COLORS.pageThemes[path]?.tone ?? "indigo"}
                     aria-current={pathname === path ? "page" : undefined}
                   >
                     {Icon ? <Icon aria-hidden="true" /> : null}
@@ -307,13 +343,15 @@ export default function SiteHeader() {
             </IconButton>
           </MenuHeader>
           <MenuList>
-            {NAV_LINKS.map(({ path, name }) => {
+            {[...NAV_LINKS, ...MOBILE_INFO_LINKS].map(({ path, name }) => {
               const Icon = ICON_BY_PATH[path];
               return (
                 <li key={path}>
                   <MenuLink
                     href={path}
                     active={pathname === path}
+                    iconColor={COLORS.pageThemes[path]?.icon ?? COLOR_BY_PATH[path]}
+                    tone={COLORS.pageThemes[path]?.tone ?? "indigo"}
                     aria-current={pathname === path ? "page" : undefined}
                     onClick={closeMenu}
                   >

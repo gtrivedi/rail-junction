@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { apiFetch } from "@/lib/human-client";
 
 // Answers already fetched in this browser tab, by train, route, date, class and quota.
 // Each one costs a request from the monthly allowance, so never ask twice.

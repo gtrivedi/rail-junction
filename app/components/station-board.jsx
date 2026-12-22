@@ -8,6 +8,7 @@ import ButtonBase from "@mui/material/ButtonBase";
 import Chip from "@mui/material/Chip";
 import Typography from "@mui/material/Typography";
 import { styled } from "@mui/material/styles";
+import { COLORS } from "@/lib/colors";
 import { TEXT } from "@/lib/constants";
 import { describeDelay } from "@/lib/format";
 import { summarizeBoard } from "@/lib/station-board";
@@ -292,6 +293,7 @@ export default function StationBoard({ board }) {
         )}
 
         <PrimaryButton
+          tone={COLORS.cardTones.stationExplorer}
           type="button"
           startIcon={<SensorsIcon />}
           endIcon={<ArrowForwardIcon />}

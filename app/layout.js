@@ -1,10 +1,12 @@
 import { Geist } from "next/font/google";
 import { SITE_DESCRIPTION, SITE_KEYWORDS, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+import AdsenseScript from "./components/adsense-script";
 import Providers from "./providers";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
   subsets: ["latin"],
+  display: "swap",
 });
 
 export const metadata = {
@@ -14,6 +16,9 @@ export const metadata = {
   applicationName: SITE_NAME,
   keywords: SITE_KEYWORDS,
   category: "travel",
+  other: {
+    "cuelinks-verification": "VERIFY-CL-ONBIWELA",
+  },
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
@@ -49,6 +54,7 @@ export default function RootLayout({ children }) {
     // data-scroll-behavior lets Next jump to the top on page changes even though html scrolls smoothly.
     <html lang="en-IN" className={geistSans.variable} data-scroll-behavior="smooth">
       <body>
+        <AdsenseScript />
         <Providers>{children}</Providers>
       </body>
     </html>

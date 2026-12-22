@@ -8,12 +8,16 @@ import DepartureBoardIcon from "@mui/icons-material/DepartureBoard";
 import DirectionsTransitIcon from "@mui/icons-material/DirectionsTransit";
 import ErrorOutlineOutlinedIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import LocationCityOutlinedIcon from "@mui/icons-material/LocationCityOutlined";
+import SearchOutlinedIcon from "@mui/icons-material/SearchOutlined";
 import TrainOutlinedIcon from "@mui/icons-material/TrainOutlined";
 import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
 import { keyframes, styled } from "@mui/material/styles";
+import { CITY_GUIDES } from "@/lib/city-guides";
+import { COLORS } from "@/lib/colors";
 import { TEXT } from "@/lib/constants";
 import { PAGES } from "@/lib/pages";
 import { SECTION } from "@/lib/sections";
+import CityLandmarkArt from "./city-landmark-art";
 import { IndiaFlag, forwardAllBut } from "./ui";
 
 const pulse = keyframes({
@@ -51,12 +55,15 @@ const clockSpin = keyframes({
   "100%": { transform: "rotate(360deg)" },
 });
 
+const CITY_GUIDE_PATH = PAGES?.cityGuide?.path ?? "/city-guide";
+
 const QUICK_LINKS = [
-  { label: PAGES.availability.name, href: `#${SECTION.availability}`, icon: ConfirmationNumberOutlinedIcon },
-  { label: PAGES.liveStatus.name, href: `#${SECTION.liveStatus}`, icon: DirectionsTransitIcon },
-  { label: PAGES.stationExplorer.name, href: `#${SECTION.stationExplorer}`, icon: DepartureBoardIcon },
-  { label: TEXT.cards.cityGuide.title, href: `#${SECTION.cityGuide}`, icon: LocationCityOutlinedIcon },
-  { label: PAGES.coach.name, href: `#${SECTION.coach}`, icon: ViewColumnOutlinedIcon },
+  { label: PAGES.findTrain.name, href: `#${SECTION.findTrain}`, icon: SearchOutlinedIcon, color: COLORS.pageThemes["/find-a-train"].icon },
+  { label: PAGES.availability.name, href: `#${SECTION.availability}`, icon: ConfirmationNumberOutlinedIcon, color: COLORS.pageThemes["/seat-availability"].icon },
+  { label: PAGES.liveStatus.name, href: `#${SECTION.liveStatus}`, icon: DirectionsTransitIcon, color: COLORS.pageThemes["/live-running-status"].icon },
+  { label: PAGES.stationExplorer.name, href: `#${SECTION.stationExplorer}`, icon: DepartureBoardIcon, color: COLORS.pageThemes["/station-explorer"].icon },
+  { label: TEXT.cards.cityGuide.title, href: CITY_GUIDE_PATH, icon: LocationCityOutlinedIcon, color: COLORS.pageThemes["/city-guide"].icon },
+  { label: PAGES.coach.name, href: `#${SECTION.coach}`, icon: ViewColumnOutlinedIcon, color: COLORS.pageThemes["/coach-position"].icon },
 ];
 
 const COACH_OFFSETS = [0, 104];
@@ -274,7 +281,7 @@ const QuickNav = styled("div")(({ theme }) => ({
   },
 }));
 
-const QuickPill = styled("a")(({ theme }) => ({
+const QuickPill = styled(Link, forwardAllBut("iconColor"))(({ theme, iconColor }) => ({
   display: "inline-flex",
   alignItems: "center",
   gap: theme.spacing(0.625),
@@ -288,7 +295,7 @@ const QuickPill = styled("a")(({ theme }) => ({
   fontWeight: 600,
   textDecoration: "none",
   transition: "border-color 150ms ease, transform 150ms ease, color 150ms ease",
-  "& svg": { fontSize: 16, color: theme.vars.palette.primary.main },
+  "& svg": { fontSize: 16, color: iconColor ?? theme.vars.palette.primary.main },
   [theme.breakpoints.up("sm")]: {
     minHeight: 40,
     padding: theme.spacing(0.75, 1.5),
@@ -296,12 +303,12 @@ const QuickPill = styled("a")(({ theme }) => ({
     "& svg": { fontSize: 18 },
   },
   "&:hover": {
-    borderColor: theme.vars.palette.primary.main,
-    color: theme.vars.palette.primary.main,
+    borderColor: iconColor ?? theme.vars.palette.primary.main,
+    color: iconColor ?? theme.vars.palette.primary.main,
     transform: "translateY(-1px)",
   },
   "&:focus-visible": {
-    outline: `2px solid ${theme.vars.palette.primary.main}`,
+    outline: `2px solid ${iconColor ?? theme.vars.palette.primary.main}`,
     outlineOffset: 2,
   },
 }));
@@ -417,6 +424,15 @@ const PillarCard = styled("article", forwardAllBut("tone"))(({ theme, tone }) =>
     borderRadius: 16,
     border: `1px solid ${surface?.border}`,
     backgroundColor: surface?.bg,
+    transition: "transform 200ms ease, box-shadow 200ms ease",
+    "&:hover": {
+      transform: "translateY(-3px)",
+      boxShadow: `0 12px 24px ${COLORS.shadows.subtle}`,
+    },
+    "@media (prefers-reduced-motion: reduce)": {
+      transition: "none",
+      "&:hover": { transform: "none" },
+    },
     [theme.breakpoints.up("sm")]: {
       padding: theme.spacing(2.5),
     },
@@ -562,9 +578,112 @@ const BentoCard = styled("div")(({ theme }) => ({
   borderRadius: 16,
   border: `1px solid ${theme.vars.palette.divider}`,
   backgroundColor: theme.vars.palette.background.paper,
+  transition: "transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease",
+  "&:hover": {
+    transform: "translateY(-3px)",
+    borderColor: theme.vars.palette.surface.indigo.border,
+    boxShadow: `0 12px 24px ${COLORS.shadows.subtle}`,
+  },
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+    "&:hover": { transform: "none" },
+  },
   [theme.breakpoints.up("sm")]: {
     padding: theme.spacing(2.5),
   },
+}));
+
+const CityGalleryGrid = styled("div")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: theme.spacing(1.5),
+  [theme.breakpoints.up("sm")]: {
+    gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
+  },
+  [theme.breakpoints.up("lg")]: {
+    gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+  },
+}));
+
+const CityTeaserCard = styled(Link)(({ theme }) => ({
+  display: "flex",
+  flexDirection: "column",
+  overflow: "hidden",
+  borderRadius: 16,
+  border: `1px solid ${theme.vars.palette.divider}`,
+  backgroundColor: theme.vars.palette.background.paper,
+  textDecoration: "none",
+  transition: "transform 200ms ease, box-shadow 200ms ease, border-color 200ms ease",
+  "&:hover": {
+    transform: "translateY(-4px)",
+    borderColor: theme.vars.palette.surface.teal.accent,
+    boxShadow: `0 12px 26px ${COLORS.shadows.subtle}`,
+  },
+  "@media (prefers-reduced-motion: reduce)": {
+    transition: "none",
+    "&:hover": { transform: "none" },
+  },
+}));
+
+const CityTeaserArt = styled("div")({
+  width: "100%",
+  height: 92,
+});
+
+const CityTeaserBody = styled("div")(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  gap: theme.spacing(0.75),
+  padding: theme.spacing(1.25, 1.4),
+}));
+
+const CityTeaserName = styled("span")(({ theme }) => ({
+  display: "block",
+  fontSize: "0.9375rem",
+  fontWeight: 800,
+  color: theme.vars.palette.text.primary,
+  lineHeight: 1.2,
+}));
+
+const CityTeaserSub = styled("span")(({ theme }) => ({
+  display: "block",
+  marginTop: 2,
+  fontSize: "0.75rem",
+  fontWeight: 600,
+  color: theme.vars.palette.text.secondary,
+}));
+
+const CityTeaserBadge = styled("span")(({ theme }) => ({
+  padding: "2px 8px",
+  borderRadius: 999,
+  backgroundColor: theme.vars.palette.surface.teal.bg,
+  color: theme.vars.palette.surface.teal.accent,
+  fontSize: "0.72rem",
+  fontWeight: 800,
+  flexShrink: 0,
+}));
+
+const CityCtaRow = styled("div")(({ theme }) => ({
+  display: "flex",
+  justifyContent: "center",
+  marginTop: theme.spacing(2.5),
+}));
+
+const CityCtaBtn = styled(Link)(({ theme }) => ({
+  display: "inline-flex",
+  alignItems: "center",
+  gap: theme.spacing(0.75),
+  padding: theme.spacing(1, 2.25),
+  borderRadius: 999,
+  backgroundColor: theme.vars.palette.surface.teal.accent,
+  color: COLORS.common.white,
+  fontSize: "0.9rem",
+  fontWeight: 700,
+  textDecoration: "none",
+  transition: "transform 160ms ease, opacity 160ms ease",
+  "& svg": { fontSize: 18 },
+  "&:hover": { transform: "translateY(-1px)", opacity: 0.92 },
 }));
 
 const BentoTitle = styled("h3")(({ theme }) => ({
@@ -690,7 +809,7 @@ export function HomeHero() {
               {QUICK_LINKS.map((item) => {
                 const Icon = item?.icon;
                 return (
-                  <QuickPill key={item?.href} href={item?.href}>
+                  <QuickPill key={item?.href} href={item?.href} iconColor={item?.color}>
                     {Icon ? <Icon aria-hidden="true" /> : null}
                     <span>{item?.label}</span>
                   </QuickPill>
@@ -974,6 +1093,46 @@ export function HomeShowcase() {
 
   return (
     <>
+      <SectionBlock aria-labelledby="city-guides-showcase">
+        <SectionHead>
+          <SectionEyebrow>Multi-Station City Guides</SectionEyebrow>
+          <SectionTitle id="city-guides-showcase">
+            Explore India&apos;s 10 biggest railway hubs before you travel
+          </SectionTitle>
+          <SectionLead>
+            Compare terminals, metro &amp; airport transfers, bus stands, temples, malls, and best
+            neighbourhoods — or rank stations by live direct trains.
+          </SectionLead>
+        </SectionHead>
+
+        <CityGalleryGrid>
+          {CITY_GUIDES.map((hub) => (
+            <CityTeaserCard
+              key={hub?.id}
+              href={`${CITY_GUIDE_PATH}?city=${encodeURIComponent(hub?.id ?? "")}`}
+            >
+              <CityTeaserArt>
+                <CityLandmarkArt cityId={hub?.id} animateTrain={false} />
+              </CityTeaserArt>
+              <CityTeaserBody>
+                <div>
+                  <CityTeaserName>{hub?.name}</CityTeaserName>
+                  <CityTeaserSub>{hub?.stations?.length ?? 0} terminals</CityTeaserSub>
+                </div>
+                <CityTeaserBadge>{hub?.hubCode}</CityTeaserBadge>
+              </CityTeaserBody>
+            </CityTeaserCard>
+          ))}
+        </CityGalleryGrid>
+
+        <CityCtaRow>
+          <CityCtaBtn href={CITY_GUIDE_PATH}>
+            <span>Open Full City Guide</span>
+            <ArrowForwardIcon aria-hidden="true" />
+          </CityCtaBtn>
+        </CityCtaRow>
+      </SectionBlock>
+
       <SectionBlock aria-labelledby="why-rail-junction">
         <SectionHead>
           <SectionEyebrow>{compare?.eyebrow}</SectionEyebrow>
@@ -1083,7 +1242,7 @@ export function HomeShowcase() {
                   <Pill tone="superfast">21 today</Pill>
                 </PreviewRow>
               </PreviewBox>
-              <BentoLink href={`#${SECTION.cityGuide}`}>
+              <BentoLink href={CITY_GUIDE_PATH}>
                 Open city guide <ArrowForwardIcon aria-hidden="true" />
               </BentoLink>
             </div>

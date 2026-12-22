@@ -1,15 +1,19 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import HistoryIcon from "@mui/icons-material/History";
 import RouteIcon from "@mui/icons-material/Route";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import TrainIcon from "@mui/icons-material/Train";
+import Chip from "@mui/material/Chip";
 import IconButton from "@mui/material/IconButton";
 import ToggleButton from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import Typography from "@mui/material/Typography";
 import { styled } from "@mui/material/styles";
 import { DEFAULT_QUOTA, QUOTAS, TEXT } from "@/lib/constants";
+import { COLORS } from "@/lib/colors";
+import { apiFetch } from "@/lib/human-client";
 import { extractTrainNumber } from "@/lib/trains";
 import {
   isValidIsoDate,
@@ -29,6 +33,72 @@ import TrainLoader from "./train-loader";
 import { LabeledTextField, PrimaryButton } from "./ui";
 import { useLookup } from "./use-lookup";
 import { useToday } from "./use-today";
+
+const RECENT_STORAGE_KEY = "rj_recent_find_routes";
+const MAX_RECENT_ROUTES = 5;
+const EMPTY_RECENT = [];
+const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
+let recentListeners = [];
+let cachedRecentRaw = null;
+let cachedRecentList = EMPTY_RECENT;
+
+const subscribeRecent = (listener) => {
+  recentListeners.push(listener);
+  return () => {
+    recentListeners = recentListeners.filter((l) => l !== listener);
+  };
+};
+
+const getRecentSnapshot = () => {
+  try {
+    const raw = localStorage.getItem(RECENT_STORAGE_KEY) ?? "[]";
+    if (raw === cachedRecentRaw) return cachedRecentList;
+    const parsed = JSON.parse(raw);
+    cachedRecentRaw = raw;
+    cachedRecentList = Array.isArray(parsed) ? parsed.slice(0, MAX_RECENT_ROUTES) : EMPTY_RECENT;
+    return cachedRecentList;
+  } catch {
+    return EMPTY_RECENT;
+  }
+};
+
+const getServerRecentSnapshot = () => EMPTY_RECENT;
+
+const writeRecentRoute = (fromCode, toCode) => {
+  const prev = getRecentSnapshot();
+  const next = [
+    { from: fromCode, to: toCode },
+    ...prev.filter((r) => !(r?.from === fromCode && r?.to === toCode)),
+  ].slice(0, MAX_RECENT_ROUTES);
+  try {
+    localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(next));
+    cachedRecentRaw = null;
+    recentListeners.forEach((l) => l());
+  } catch {
+    // Ignore storage errors.
+  }
+};
+
+const weekdayOf = (iso) => {
+  const d = new Date(`${iso}T00:00:00Z`);
+  return Number.isNaN(d.getTime()) ? "" : WEEKDAYS[d.getUTCDay()];
+};
+
+const addDays = (iso, days) => {
+  if (!iso) return "";
+  const d = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(d.getTime())) return "";
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
+const RecentRow = styled("div")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "center",
+  gap: theme.spacing(1),
+  marginBottom: theme.spacing(1.25),
+}));
 
 // Wide screens: the stations take the first row; date, quota and button share the second;
 // the date strip is the last row.
@@ -175,15 +245,84 @@ export default function AvailabilityCard() {
   const [resultDate, setResultDate] = useState("");
   const [resultFrom, setResultFrom] = useState("");
   const [resultTo, setResultTo] = useState("");
+  const [countsByDate, setCountsByDate] = useState({});
+  const [countsByWeekday, setCountsByWeekday] = useState({});
+  const routeKeyRef = useRef("");
+  const weekFetchRef = useRef(0);
+  const recentRoutes = useSyncExternalStore(
+    subscribeRecent,
+    getRecentSnapshot,
+    getServerRecentSnapshot,
+  );
   const { loading, error, result, run } = useLookup();
 
   // Until the user picks a date, use today.
   const today = useToday();
   const date = pickedDate || today;
 
-  const search = (searchDate) => {
-    const fromCode = normalizeStationCode(from);
-    const toCode = normalizeStationCode(to);
+  // Record exact count for the active route result and fill the other 6 weekdays on a new route.
+  useEffect(() => {
+    if (resultMode !== "route" || !Array.isArray(result?.data) || !resultFrom || !resultTo || !resultDate) {
+      return;
+    }
+    const routeKey = `${resultFrom}-${resultTo}-${resultQuota}`;
+    const isNewRoute = routeKeyRef.current !== routeKey;
+    routeKeyRef.current = routeKey;
+    const count = result.data.length;
+    const dayCode = weekdayOf(resultDate);
+
+    queueMicrotask(() => {
+      setCountsByDate((prev) =>
+        isNewRoute ? { [resultDate]: count } : { ...prev, [resultDate]: count },
+      );
+      setCountsByWeekday((prev) =>
+        isNewRoute
+          ? dayCode
+            ? { [dayCode]: count }
+            : {}
+          : dayCode
+            ? { ...prev, [dayCode]: count }
+            : prev,
+      );
+    });
+
+    if (!isNewRoute) return;
+    const fetchId = ++weekFetchRef.current;
+    const base = resultDate >= today ? resultDate : today;
+    const otherDays = [];
+    for (let offset = 1; offset <= 6; offset += 1) {
+      const iso = addDays(base, offset);
+      if (iso) otherDays.push(iso);
+    }
+    (async () => {
+      for (const iso of otherDays) {
+        if (weekFetchRef.current !== fetchId) return;
+        try {
+          const query = new URLSearchParams({
+            from: resultFrom,
+            to: resultTo,
+            date: iso,
+            quota: resultQuota,
+          });
+          const res = await apiFetch(`/api/availability?${query}`, { cache: "no-store" });
+          if (!res.ok) continue;
+          const json = await res.json().catch(() => null);
+          if (weekFetchRef.current !== fetchId) return;
+          if (!Array.isArray(json?.data)) continue;
+          const cnt = json.data.length;
+          const wd = weekdayOf(iso);
+          setCountsByDate((prev) => ({ ...prev, [iso]: cnt }));
+          if (wd) setCountsByWeekday((prev) => ({ ...prev, [wd]: cnt }));
+        } catch {
+          // Ignore individual background day errors.
+        }
+      }
+    })();
+  }, [result, resultMode, resultFrom, resultTo, resultDate, resultQuota, today]);
+
+  const search = (searchDate, overrideFrom, overrideTo) => {
+    const fromCode = normalizeStationCode(overrideFrom ?? from);
+    const toCode = normalizeStationCode(overrideTo ?? to);
     const trainNumber = mode === "train" ? extractTrainNumber(trainText) : "";
 
     if (mode === "train" && !isValidTrainNumber(trainNumber)) {
@@ -210,6 +349,7 @@ export default function AvailabilityCard() {
     setResultTo(toCode);
     setResultMode(mode);
     setResultQuota(quota);
+    if (mode === "route") writeRecentRoute(fromCode, toCode);
 
     const query = new URLSearchParams({ from: fromCode, to: toCode, date: searchDate, quota });
     if (trainNumber) query.set("train", trainNumber);
@@ -333,13 +473,49 @@ export default function AvailabilityCard() {
         </Column>
 
         <ButtonColumn>
-          <PrimaryButton disabled={loading} inlineFrom="lg">
+          <PrimaryButton tone={COLORS.cardTones.availability} disabled={loading} inlineFrom="lg">
             {loading ? TEXT.cards.availability.checking : TEXT.cards.availability.check}
           </PrimaryButton>
         </ButtonColumn>
 
         <StripSlot>
-          <DateStrip selectedDate={date} today={today} onSelect={handlePickDate} />
+          {mode === "route" && recentRoutes.length > 0 ? (
+            <RecentRow>
+              <Typography
+                variant="caption"
+                color="text.secondary"
+                sx={{ display: "inline-flex", alignItems: "center", gap: 0.5, fontWeight: 600 }}
+              >
+                <HistoryIcon sx={{ fontSize: 15 }} />
+                Recent:
+              </Typography>
+              {recentRoutes.map((route) => {
+                const label = `${route.from} → ${route.to}`;
+                return (
+                  <Chip
+                    key={label}
+                    label={label}
+                    size="small"
+                    variant="outlined"
+                    clickable
+                    onClick={() => {
+                      setFrom(route.from);
+                      setTo(route.to);
+                      search(date, route.from, route.to);
+                    }}
+                  />
+                );
+              })}
+            </RecentRow>
+          ) : null}
+
+          <DateStrip
+            selectedDate={date}
+            today={today}
+            countsByDate={mode === "route" ? countsByDate : null}
+            countsByWeekday={mode === "route" ? countsByWeekday : null}
+            onSelect={handlePickDate}
+          />
         </StripSlot>
       </Form>
 

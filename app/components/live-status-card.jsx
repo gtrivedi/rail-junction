@@ -4,6 +4,7 @@ import { useState } from "react";
 import TrainIcon from "@mui/icons-material/Train";
 import Stack from "@mui/material/Stack";
 import { styled } from "@mui/material/styles";
+import { COLORS } from "@/lib/colors";
 import { TEXT } from "@/lib/constants";
 import { describeDelay, formatDayOffset } from "@/lib/format";
 import { extractTrainNumber } from "@/lib/trains";
@@ -23,6 +24,15 @@ const PHASE_TONES = { RUNNING: "running", NOT_STARTED: "slate", COMPLETED: "gree
 
 // Theme colour for the delay shown under a stop's expected time.
 const DELAY_COLOURS = { green: "success", orange: "warning", red: "error" };
+
+const DateActionRow = styled("div")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(1.5),
+  [theme.breakpoints.up("md")]: {
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "end",
+  },
+}));
 
 const Result = styled("div")(({ theme }) => ({ marginTop: theme.spacing(2) }));
 
@@ -159,20 +169,22 @@ export default function LiveStatusCard() {
   return (
     <Card
       id={SECTION.liveStatus}
-      tone="emerald"
+      tone={COLORS.cardTones.liveStatus}
       title={TEXT.pages.liveStatus.name}
       description={TEXT.cards.liveStatus.description}
     >
       <Stack component="form" spacing={1.5} onSubmit={handleSubmit}>
         <TrainInput label={TEXT.shared.trainLabel} value={trainText} onChange={setTrainText} />
-        <DateField
-          label={TEXT.cards.liveStatus.date}
-          value={startDate}
-          onChange={(event) => setPickedDate(event.target.value)}
-        />
-        <PrimaryButton disabled={loading}>
-          {loading ? TEXT.shared.checking : TEXT.cards.liveStatus.check}
-        </PrimaryButton>
+        <DateActionRow>
+          <DateField
+            label={TEXT.cards.liveStatus.date}
+            value={startDate}
+            onChange={(event) => setPickedDate(event.target.value)}
+          />
+          <PrimaryButton tone={COLORS.cardTones.liveStatus} inlineFrom="md" disabled={loading}>
+            {loading ? TEXT.shared.checking : TEXT.cards.liveStatus.check}
+          </PrimaryButton>
+        </DateActionRow>
       </Stack>
 
       {loading ? <TrainLoader message={TEXT.cards.liveStatus.loading} /> : null}

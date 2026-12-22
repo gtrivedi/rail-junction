@@ -4,6 +4,7 @@ import { useState } from "react";
 import Autocomplete from "@mui/material/Autocomplete";
 import { styled } from "@mui/material/styles";
 import Typography from "@mui/material/Typography";
+import { COLORS } from "@/lib/colors";
 import { TEXT } from "@/lib/constants";
 import { coachOrderAtStation, getCoachGroup } from "@/lib/coach";
 import { extractTrainNumber } from "@/lib/trains";
@@ -163,7 +164,7 @@ export default function CoachCard() {
     >
       <Form onSubmit={handleSubmit}>
         <TrainInput label={TEXT.shared.trainLabel} value={trainText} onChange={setTrainText} />
-        <PrimaryButton disabled={loading} inlineFrom="md">
+        <PrimaryButton tone={COLORS.cardTones.coach} disabled={loading} inlineFrom="md">
           {loading ? TEXT.shared.checking : TEXT.cards.coach.show}
         </PrimaryButton>
       </Form>

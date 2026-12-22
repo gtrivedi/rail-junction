@@ -1,92 +1,70 @@
 "use client";
 
 import { useState } from "react";
+import ClearRoundedIcon from "@mui/icons-material/ClearRounded";
+import DirectionsTransitIcon from "@mui/icons-material/DirectionsTransit";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import Stack from "@mui/material/Stack";
+import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
+import IconButton from "@mui/material/IconButton";
+import InputAdornment from "@mui/material/InputAdornment";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
-import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import Typography from "@mui/material/Typography";
-import { styled } from "@mui/material/styles";
+import { COLORS } from "@/lib/colors";
+import { API_ROUTES, buildApiUrl } from "@/lib/config";
 import { TEXT } from "@/lib/constants";
+import { FEATURES } from "@/lib/features";
 import { formatDayOffset } from "@/lib/format";
-import { isValidPnr } from "@/lib/validators";
 import { SECTION } from "@/lib/sections";
+import { isValidPnr } from "@/lib/validators";
 import Card, { ErrorMessage, TrainHeader, UpdatedAt } from "./card";
 import StatusBadge from "./status-badge";
+import {
+  ActionLinks,
+  BodyCell,
+  ChartBadge,
+  Detail,
+  DigitHint,
+  HeadCell,
+  MetaGrid,
+  MetaItem,
+  MetaLabel,
+  MetaValue,
+  PassengerTable,
+  PnrFormRow,
+  QuickToolLink,
+  TicketBox,
+  TicketTop,
+  Unavailable,
+} from "./styles/pnr-card.styles";
 import TrainLoader from "./train-loader";
 import { LabeledTextField, PrimaryButton } from "./ui";
 import { useLookup } from "./use-lookup";
-
-const Ticket = styled("div")(({ theme }) => ({
-  marginTop: theme.spacing(2),
-  padding: theme.spacing(1.5),
-  border: `1px solid ${theme.vars.palette.divider}`,
-  borderRadius: 12,
-}));
-
-const Detail = styled(Typography)(({ theme }) => ({
-  marginTop: theme.spacing(0.5),
-  color: theme.vars.palette.text.secondary,
-}));
-
-const PassengerTable = styled(TableContainer)(({ theme }) => ({
-  marginTop: theme.spacing(1.5),
-  border: `1px solid ${theme.vars.palette.divider}`,
-  borderRadius: 8,
-}));
-
-const HeadCell = styled(TableCell)(({ theme }) => ({
-  padding: theme.spacing(1, 1.5),
-  backgroundColor: theme.vars.palette.action.hover,
-  color: theme.vars.palette.text.secondary,
-  fontSize: "0.8125rem",
-  fontWeight: 500,
-}));
-
-const BodyCell = styled(TableCell)(({ theme }) => ({
-  padding: theme.spacing(1, 1.5),
-  fontSize: "0.9375rem",
-  borderColor: theme.vars.palette.divider,
-  "tr:last-of-type > &": { borderBottom: 0 },
-}));
-
-// A plain line of text, so it sits on the card's own tint instead of a filled box.
-const Unavailable = styled("p")(({ theme }) => ({
-  display: "flex",
-  alignItems: "flex-start",
-  gap: theme.spacing(1),
-  margin: theme.spacing(2, 0, 0),
-  color: theme.vars.palette.text.secondary,
-  fontSize: "0.875rem",
-  lineHeight: 1.5,
-  "& svg": { flexShrink: 0, marginTop: 1, fontSize: 18 },
-}));
-
-const ChartState = styled("span")(({ theme }) => ({
-  fontWeight: 500,
-  color: theme.vars.palette.text.primary,
-}));
-
-// PNR status is not part of the free data plan. Set to true once a plan that includes it is used.
-const PNR_ENABLED = false;
 
 export default function PnrCard() {
   const [pnr, setPnr] = useState("");
   const [formError, setFormError] = useState("");
   const { loading, error, result, run } = useLookup();
 
+  const pnrEnabled = FEATURES.pnr;
+
   const handleSubmit = (event) => {
-    event.preventDefault();
+    event?.preventDefault?.();
+    if (!pnrEnabled) return;
+
     if (!isValidPnr(pnr)) {
       setFormError(TEXT.cards.pnr.invalid);
       return;
     }
+
     setFormError("");
-    run(`/api/pnr?${new URLSearchParams({ pnr })}`);
+    run(buildApiUrl(API_ROUTES.pnr, { pnr }));
+  };
+
+  const handleClear = () => {
+    setPnr("");
+    setFormError("");
   };
 
   const ticket = result?.data;
@@ -94,31 +72,61 @@ export default function PnrCard() {
   return (
     <Card
       id={SECTION.pnr}
-      tone="amber"
+      tone={COLORS.cardTones.pnr}
       title={TEXT.pages.pnr.name}
       description={TEXT.cards.pnr.description}
     >
-      <Stack component="form" spacing={1.5} onSubmit={handleSubmit}>
+      <PnrFormRow onSubmit={handleSubmit}>
         <LabeledTextField
           label={TEXT.cards.pnr.label}
           value={pnr}
-          // Keep digits only, max 10.
-          onChange={(event) => setPnr(event.target.value.replace(/\D/g, "").slice(0, 10))}
+          onChange={(event) => {
+            const digits = String(event?.target?.value ?? "").replace(/\D/g, "").slice(0, 10);
+            setPnr(digits);
+            if (formError) setFormError("");
+          }}
           placeholder={TEXT.cards.pnr.placeholder}
           autoComplete="off"
-          disabled={!PNR_ENABLED}
+          disabled={!pnrEnabled}
           slotProps={{
-            htmlInput: { inputMode: "numeric", style: { letterSpacing: "0.1em" } },
+            input: pnr
+              ? {
+                  endAdornment: (
+                    <InputAdornment position="end">
+                      <IconButton
+                        size="small"
+                        aria-label="Clear PNR number"
+                        onClick={handleClear}
+                        edge="end"
+                      >
+                        <ClearRoundedIcon fontSize="small" />
+                      </IconButton>
+                    </InputAdornment>
+                  ),
+                }
+              : undefined,
+            htmlInput: {
+              inputMode: "numeric",
+              maxLength: 10,
+              style: { letterSpacing: "0.12em", fontWeight: 600 },
+            },
           }}
         />
-        <PrimaryButton disabled={loading || !PNR_ENABLED}>
+
+        <PrimaryButton tone={COLORS.cardTones.pnr} inlineFrom="md" disabled={loading || !pnrEnabled}>
           {loading ? TEXT.shared.checking : TEXT.cards.pnr.check}
         </PrimaryButton>
-      </Stack>
+      </PnrFormRow>
+
+      <DigitHint>
+        <span>Enter your 10-digit IRCTC PNR (never stored or logged)</span>
+        <span>{pnr?.length ?? 0}/10 digits</span>
+      </DigitHint>
 
       {loading ? <TrainLoader message={TEXT.cards.pnr.loading} /> : null}
       <ErrorMessage>{formError || error}</ErrorMessage>
-      {!PNR_ENABLED ? (
+
+      {!pnrEnabled ? (
         <Unavailable>
           <InfoOutlinedIcon />
           {TEXT.cards.pnr.unavailable}
@@ -126,48 +134,94 @@ export default function PnrCard() {
       ) : null}
 
       {ticket ? (
-        <Ticket>
-          <TrainHeader number={ticket?.trainNumber} name={ticket?.trainName} />
+        <TicketBox>
+          <TicketTop>
+            <TrainHeader number={ticket?.trainNumber} name={ticket?.trainName} />
+            <ChartBadge prepared={Boolean(ticket?.chartPrepared)}>
+              {ticket?.chartPrepared ? TEXT.cards.pnr.prepared : TEXT.cards.pnr.notPrepared}
+            </ChartBadge>
+          </TicketTop>
+
           <Detail variant="body2">
             {ticket?.from?.name} ({ticket?.from?.code}) → {ticket?.to?.name} ({ticket?.to?.code})
           </Detail>
-          <Detail variant="body2">
-            {ticket?.journeyDate} · Departs {ticket?.from?.time}
-            {formatDayOffset(ticket?.from?.dayOffset)} · Class {ticket?.classCode}
-          </Detail>
+
+          <MetaGrid>
+            <MetaItem>
+              <MetaLabel>Journey Date</MetaLabel>
+              <MetaValue>{ticket?.journeyDate || "—"}</MetaValue>
+            </MetaItem>
+            <MetaItem>
+              <MetaLabel>Boarding</MetaLabel>
+              <MetaValue>
+                {ticket?.boarding?.code ?? ticket?.from?.code ?? "—"}
+                {ticket?.from?.time ? ` · ${ticket.from.time}${formatDayOffset(ticket?.from?.dayOffset)}` : ""}
+              </MetaValue>
+            </MetaItem>
+            <MetaItem>
+              <MetaLabel>Class / Quota</MetaLabel>
+              <MetaValue>
+                {ticket?.classCode || "—"}
+                {ticket?.quota ? ` · ${ticket.quota}` : ""}
+              </MetaValue>
+            </MetaItem>
+            {Number.isFinite(ticket?.fare) ? (
+              <MetaItem>
+                <MetaLabel>Ticket Fare</MetaLabel>
+                <MetaValue>₹{ticket.fare.toLocaleString("en-IN")}</MetaValue>
+              </MetaItem>
+            ) : null}
+          </MetaGrid>
 
           <PassengerTable>
-            <Table size="small">
+            <Table size="small" aria-label="Passenger PNR status">
               <TableHead>
                 <TableRow>
                   <HeadCell>{TEXT.cards.pnr.passenger}</HeadCell>
                   <HeadCell>{TEXT.cards.pnr.booking}</HeadCell>
                   <HeadCell>{TEXT.cards.pnr.current}</HeadCell>
+                  <HeadCell>Coach / Berth</HeadCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {ticket?.passengers?.map((passenger) => (
-                  <TableRow key={passenger?.number}>
-                    <BodyCell>{passenger?.number}</BodyCell>
-                    <BodyCell>
-                      <StatusBadge label={passenger?.bookingStatus} />
-                    </BodyCell>
-                    <BodyCell>
-                      <StatusBadge label={passenger?.currentStatus} />
-                    </BodyCell>
-                  </TableRow>
-                ))}
+                {ticket?.passengers?.map?.((passenger) => {
+                  const berthInfo = [passenger?.coach, passenger?.berth, passenger?.berthType]
+                    .filter(Boolean)
+                    .join(" · ");
+                  return (
+                    <TableRow key={passenger?.number}>
+                      <BodyCell>Passenger {passenger?.number}</BodyCell>
+                      <BodyCell>
+                        <StatusBadge label={passenger?.bookingStatus} />
+                      </BodyCell>
+                      <BodyCell>
+                        <StatusBadge label={passenger?.currentStatus} />
+                      </BodyCell>
+                      <BodyCell>{berthInfo || "—"}</BodyCell>
+                    </TableRow>
+                  );
+                })}
               </TableBody>
             </Table>
           </PassengerTable>
 
-          <Detail variant="body2" sx={{ mt: 1.5 }}>
-            {TEXT.cards.pnr.chart}{" "}
-            <ChartState>
-              {ticket?.chartPrepared ? TEXT.cards.pnr.prepared : TEXT.cards.pnr.notPrepared}
-            </ChartState>
-          </Detail>
-        </Ticket>
+          {ticket?.trainNumber ? (
+            <ActionLinks>
+              <QuickToolLink
+                href={`/live-running-status?train=${encodeURIComponent(ticket.trainNumber)}`}
+              >
+                <DirectionsTransitIcon aria-hidden="true" />
+                Check live status
+              </QuickToolLink>
+              <QuickToolLink
+                href={`/coach-position?train=${encodeURIComponent(ticket.trainNumber)}`}
+              >
+                <ViewColumnOutlinedIcon aria-hidden="true" />
+                View coach position
+              </QuickToolLink>
+            </ActionLinks>
+          ) : null}
+        </TicketBox>
       ) : null}
 
       <UpdatedAt isoTime={result?.meta?.fetchedAt} />
